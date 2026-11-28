@@ -35,7 +35,7 @@ runs:
   steps:
     - name: Locate the bundled retry package
       id: gh-transient
-      uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+      uses: curlewlabs-com/gh-transient@b86e0cd38a7f97be3ccaa2b6b0018d40f2993f38 # v0.5.1
       with:
         export-pythonpath: "false"
     - name: Record slot done
