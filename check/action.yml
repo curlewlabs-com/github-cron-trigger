@@ -4,8 +4,8 @@
 # workflow files" says what it names.
 #
 # Runs the code beside it against the checkout's workflow directory, so the job
-# needs a checkout first. Needs python3 (3.10 or newer) and mikefarah's yq on
-# the runner, and no token: nothing is read from GitHub.
+# needs a checkout first. Needs python3 (3.12 or newer) and mikefarah's yq on
+# the runner. The check reads local workflow files and needs no token.
 
 name: "github-cron-trigger check"
 description: >-
@@ -22,8 +22,14 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Locate the bundled retry package
+      id: gh-transient
+      uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+      with:
+        export-pythonpath: "false"
     - name: Check workflow files
       shell: sh
       env:
+        GH_TRANSIENT_SOURCE: ${{ steps.gh-transient.outputs.source-path }}
         WORKFLOWS: ${{ inputs.workflows }}
       run: '"$GITHUB_ACTION_PATH/run.sh"'

@@ -31,6 +31,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
+      - uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
       - name: Install the pinned tools
         run: python -m pip install -r requirements-dev.txt
       - name: mypy (strict)
@@ -44,7 +45,7 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-24.04
-            python: "3.10"
+            python: "3.12"
           - runner: ubuntu-24.04
           - runner: ubuntu-24.04-arm
           - runner: macos-26
@@ -57,6 +58,7 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+      - uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
       - name: Unit tests
         run: python3 -m unittest discover -s tests -t . -v
 
@@ -69,8 +71,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["", "3.10"]
+        python: ["", "3.12"]
     runs-on: ubuntu-24.04
+    env:
+      PYTHONPATH: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,7 +83,17 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - name: Check action, as a pull request runs it
+      - name: Create modules a caller's Python path could otherwise pick up
+        run: |
+          mkdir overriding-pythonpath
+          printf 'raise RuntimeError("test checkout module imported")\n' > token.py
+          printf 'raise RuntimeError("test dependency module imported")\n' > overriding-pythonpath/gh_transient.py
+      - name: Check with the checkout on the job's Python path
+        uses: ./check
+      - name: Check with a caller-step Python path
+        env:
+          PYTHONPATH: ./overriding-pythonpath
+          GH_TRANSIENT_SOURCE: ./overriding-pythonpath
         uses: ./check
       - name: Add a problem, and a module named like the package
         # The action runs in the consumer's checkout, which can hold a file
@@ -115,7 +129,7 @@ jobs:
       group: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'live-check' || format('live-fork-{0}', github.run_id) }}
       cancel-in-progress: false
     # Holds the full retries of a failing `gh` call (github.py's
-    # GH_TIMEOUT_SECONDS, RETRY_DELAYS_SECONDS and RATE_LIMIT_DELAY_SECONDS)
+    # GH_TIMEOUT_SECONDS per attempt on gh-transient's ladder and cooldown)
     # for the check and again for its cleanup, so an API outage ends in a failed
     # step with its message rather than a job cancelled at the cap. The healthy
     # path takes seconds.
@@ -147,6 +161,10 @@ jobs:
           fi
           echo "ok: a $EVENT_NAME run is scheduled=$SCHEDULED slot=$SLOT and proceeds"
 
+      - name: Prepare the Python dependency for the live clock test
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+
       - name: Live check against the GitHub API
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
@@ -175,7 +193,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: gh-transient
+        uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+        with:
+          export-pythonpath: "false"
       - uses: curlewlabs-com/ci-baseline@c737cbfb15dc18daffdcc34a2f01e114a389643f # v0.3.8
+        with:
+          python-search-paths: ${{ steps.gh-transient.outputs.source-path }}
 
   conclusion:
     # The one check branch protection requires, so adding or renaming a job

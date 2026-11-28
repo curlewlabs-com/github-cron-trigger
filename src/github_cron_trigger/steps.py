@@ -7,11 +7,10 @@ how a workflow enrolls and what each output means.
 import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from . import slot_ledger, workflow_files, yq
 from .cron_slots import (
-    UTC,
     CronSchedule,
     UnsupportedCron,
     format_slot,
@@ -244,11 +243,8 @@ def read_own_entries(
 
 
 def _timestamp(text: str) -> datetime:
-    # datetime.fromisoformat reads a trailing Z only from Python 3.11 on, and
-    # GitHub writes one on every timestamp.
-    normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
     try:
-        instant = datetime.fromisoformat(normalized)
+        instant = datetime.fromisoformat(text)
     except ValueError as exc:
         raise SlotError(f"parent created_at {text!r} is not a timestamp") from exc
     if instant.tzinfo is None:

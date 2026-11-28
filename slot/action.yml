@@ -13,7 +13,7 @@
 # side could each find it owed (the README's "One run at a time").
 #
 # Runs the code beside it, so the workflow needs no checkout. Needs python3
-# (3.10 or newer) and `gh` on the runner, and for a scheduled delivery, which
+# (3.12 or newer) and `gh` on the runner, and for a scheduled delivery, which
 # parses a workflow file, mikefarah's yq on PATH (the README's "Requirements").
 
 name: "github-cron-trigger slot"
@@ -50,10 +50,16 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Locate the bundled retry package
+      id: gh-transient
+      uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+      with:
+        export-pythonpath: "false"
     - name: Resolve slot
       id: resolve
       shell: sh
       env:
+        GH_TRANSIENT_SOURCE: ${{ steps.gh-transient.outputs.source-path }}
         GH_TOKEN: ${{ inputs.github-token }}
         EVENT_NAME: ${{ github.event_name }}
         PAYLOAD_SLOT: ${{ github.event.client_payload.slot }}

@@ -1,14 +1,33 @@
 #!/bin/sh
-# Every action's launcher: run the package beside this file with the command
-# line given, on an import path of the package and the standard library alone.
-# An action runs in the consumer's checkout, and `python3 -m` would put that
-# directory first on the path, so a file there named like the package or a
-# module it imports would run in its place. -I leaves out that directory, the
-# user's site-packages and every PYTHON* variable, PYTHONPATH included, on every
-# python3 the package supports; -P, which leaves out the directory alone, is
-# missing from python3.10, which the oldest supported runner image ships. As
-# PYTHONPATH is ignored, the program puts the package's directory on the path
-# itself.
+# Launch the action with the bundled packages. The job's checkout, Python
+# environment and site startup can otherwise select a different module.
 set -eu
 src="$(dirname "$0")/../src"
-exec python3 -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from github_cron_trigger.__main__ import main; sys.exit(main())' "$src" "$@"
+exec python3 -I -S -c '
+import sys
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+
+if sys.version_info < (3, 12):
+    sys.exit("github-cron-trigger actions need Python 3.12 or newer")
+
+src = sys.argv.pop(1)
+dependency = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else Path()
+target = dependency / "gh_transient" / "__init__.py"
+if not dependency.is_absolute() or not target.is_file():
+    sys.exit("github-cron-trigger: expected gh-transient source from the setup step")
+
+spec = spec_from_file_location("gh_transient", target)
+if spec is None or spec.loader is None:
+    sys.exit("github-cron-trigger: could not load gh-transient from the setup step")
+module = module_from_spec(spec)
+sys.modules[spec.name] = module
+try:
+    spec.loader.exec_module(module)
+except (ImportError, OSError) as error:
+    sys.exit(f"github-cron-trigger: could not import gh-transient from the setup step: {error}")
+
+sys.path.append(src)
+from github_cron_trigger.__main__ import main
+sys.exit(main())
+' "$src" "$@"

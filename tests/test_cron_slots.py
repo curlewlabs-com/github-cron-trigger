@@ -13,11 +13,10 @@ clock.
 """
 
 import unittest
-from datetime import datetime
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from github_cron_trigger.cron_slots import (
-    UTC,
     UnsupportedCron,
     format_slot,
     is_occurrence,

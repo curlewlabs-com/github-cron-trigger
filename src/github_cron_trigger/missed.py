@@ -54,12 +54,11 @@ What counts, and why each bound:
 import argparse
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from . import default_branch, slot_ledger, yq
 from .clock import EVENT_TYPE_PREFIX, scheduled_workflow, uses_slot_action
 from .cron_slots import (
-    UTC,
     CronSchedule,
     UnsupportedCron,
     format_slot,

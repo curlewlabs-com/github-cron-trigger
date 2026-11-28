@@ -17,10 +17,13 @@ discussion up front saves rework.
 These are the checks CI runs on every push and pull request:
 
 ```sh
+python3 -m pip install -e . -r requirements-dev.txt
 python3 -m unittest discover -s tests -t .
-python3 -m pip install -r requirements-dev.txt
 mypy
 ```
+
+The first line installs gh-transient and the type checker. CI prepares the
+same gh-transient release with its action.
 
 The tests parse real YAML with the yq on PATH, which must be mikefarah's at the
 version the README's "Requirements" names; Homebrew's `yq` is it. CI also
@@ -40,11 +43,15 @@ refs; it cleans up everything it writes.
 - **Fail closed.** A case the tool cannot resolve exactly fails the run with a
   message. It never guesses, because a wrong guess does owed work twice or
   skips it silently.
-- **Standard library only at runtime.** The actions run with a token that can
-  write to the user's repository, so the code they run stays small and has no
-  dependencies to install. Beyond `python3` and `gh`, the one tool it runs is
-  the host's yq, and nothing downloads it.
-- **Each action's step calls a script.** Its `run:` in `action.yml` is one call
+- **One dependency at runtime, gh-transient.** The actions run with a token that
+  can write to the user's repository, so the code they run stays small: the
+  standard library, and gh-transient, which owns the catalogue of `gh` failure
+  shapes, so a shape learned from one live failure reaches every tool reading
+  GitHub through `gh`. Each action takes it as an action pinned by commit, which
+  the runner downloads before the job starts, so nothing installs it mid-job.
+  Beyond `python3` and `gh`, the one tool the package runs is the host's yq, and
+  nothing downloads it.
+- **Each action's run step calls a script.** Its `run:` in `action.yml` is one call
   of the `run.sh` beside it, with inputs passed through `env:`, so shellcheck
   reads all of the shell the action runs.
 - **Pin dependencies exactly.** Action references and the tools in

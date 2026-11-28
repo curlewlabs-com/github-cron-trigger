@@ -32,10 +32,13 @@ security surface is:
   file directly in `.github/workflows/`, and the commit must be a full object
   name, before either becomes part of an API request.
 - **The yq it runs.** The tool runs the `yq` on the runner's or host's PATH,
-  which it trusts as it trusts `python3` and `gh`, and downloads nothing. It
+  which it trusts as it trusts `python3` and `gh`. It
   first checks that the version line is mikefarah's at the minimum version, so
   a different program called `yq` is never handed arguments. Workflow text
   reaches yq on standard input, never as a path taken from the event.
+- **gh-transient.** Each action pins its setup step by commit and uses its
+  source-path output. Its isolated Python opens that copy with site startup
+  disabled. The clock's `pyproject.toml` pins the same release by tag.
 - **The clock's token, and what it writes.** The clock uses whatever `gh` is
   logged in as, or `GH_TOKEN`. The README lists the narrowest fine-grained
   grant it needs. Besides dispatches, it writes only its marks: refs under
