@@ -553,6 +553,15 @@ slot has no record, 2 when anything could not be read, 0 when everything was
 read and no slot was missed. Run it daily, from the clock's host or from a
 scheduled workflow, and alert on a non-zero exit.
 
+### Python library
+
+Import these names from `github_cron_trigger`. `missed_slots` returns a
+`Report` with the missed slots, the workflows whose ledgers were read, the
+lines judged, and the reasons anything could not be judged. Use `GRACE` to
+apply the same due-slot cutoff in a separate ledger check. For one cron line,
+`recorded_slots(schedule, record_names)` reads the UTC instants named by the
+entries returned by `records`.
+
 ## Failure behavior
 
 Every uncertain case fails the run rather than guessing, because a wrong guess

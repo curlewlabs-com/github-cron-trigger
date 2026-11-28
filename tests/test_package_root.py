@@ -9,17 +9,20 @@ import unittest
 
 import github_cron_trigger
 from github_cron_trigger import (
+    GRACE,
     LOOKBACK,
     CronSchedule,
     GitHubError,
     MisconfiguredWorkflow,
     MissedLine,
+    Report,
     ScheduleEntry,
     UnsupportedCron,
     format_slot,
     latest_slot,
     missed_slots,
     problems,
+    recorded_slots,
     records,
     schedule_entries,
     scheduled_workflow,
@@ -29,17 +32,20 @@ from github_cron_trigger import (
 )
 
 IMPORTED = {
+    "GRACE": GRACE,
     "LOOKBACK": LOOKBACK,
     "CronSchedule": CronSchedule,
     "GitHubError": GitHubError,
     "MisconfiguredWorkflow": MisconfiguredWorkflow,
     "MissedLine": MissedLine,
+    "Report": Report,
     "ScheduleEntry": ScheduleEntry,
     "UnsupportedCron": UnsupportedCron,
     "format_slot": format_slot,
     "latest_slot": latest_slot,
     "missed_slots": missed_slots,
     "problems": problems,
+    "recorded_slots": recorded_slots,
     "records": records,
     "schedule_entries": schedule_entries,
     "scheduled_workflow": scheduled_workflow,
