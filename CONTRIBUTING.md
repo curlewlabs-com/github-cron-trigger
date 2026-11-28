@@ -99,7 +99,16 @@ release to the floating tag, because immutability would stop the next move.
 1. Bump `version` in `pyproject.toml` and merge that to `main`.
 2. Tag the merge commit `vMAJOR.MINOR.PATCH` and push the tag.
 3. Move `vMAJOR` to the same commit and push it.
-4. Publish the fixed tag: `gh release create vMAJOR.MINOR.PATCH`.
+4. In `notes.md`, put the clock's install command below under an Install
+   heading near the top. Replace `<tag>` with the exact fixed tag, including
+   its `v` prefix.
+
+   ```sh
+   "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@<tag>"
+   ```
+
+5. Publish the fixed tag with
+   `gh release create vMAJOR.MINOR.PATCH --notes-file notes.md`.
 
 ## License
 
