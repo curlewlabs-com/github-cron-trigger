@@ -387,7 +387,7 @@ Actions, from a checkout's root, with the package installed (see "Hosting
 it"):
 
 ```sh
-github-cron-trigger check
+"$HOME/.venvs/github-cron-trigger/bin/github-cron-trigger" check
 ```
 
 The installed command, unlike `python3 -m`, does not put the checkout on its
@@ -400,7 +400,7 @@ imported in its place.
 GitHub, on one host or several:
 
 ```sh
-python3 -m github_cron_trigger tick --repo owner/name --send
+"$HOME/.venvs/github-cron-trigger/bin/github-cron-trigger" tick --repo owner/name --send
 ```
 
 Each tick reads the workflow files of the repository's default branch through
@@ -464,16 +464,22 @@ each line's two newest marks and removes the rest.
 ### Hosting it
 
 Any host that can reach `api.github.com` will do, and more than one is better.
-With Python 3.12 or newer and Git on PATH, create a virtual environment and
-install from the source checkout:
+Use Python 3.12 or newer with support for creating a virtual environment with
+pip. For Ubuntu's distro Python, install
+[`python3-venv`](https://packages.ubuntu.com/search?keywords=python3-venv).
+Have Git on PATH when installing. Create a fresh environment:
 
 ```sh
 python3 -m venv "$HOME/.venvs/github-cron-trigger"
+```
+
+Choose one install command for that environment. From a source checkout:
+
+```sh
 "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install .
 ```
 
-To install the published v0.6.0 release with its built-in classifier, use the
-same virtual environment:
+Or install the published v0.6.0 release with its built-in classifier:
 
 ```sh
 "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.6.0"
@@ -512,7 +518,7 @@ nor GitHub's backstop completed is reported by nothing else. `missed` reads the
 ledger against each line's due slots and names the gaps:
 
 ```sh
-python3 -m github_cron_trigger missed --repo owner/name
+"$HOME/.venvs/github-cron-trigger/bin/github-cron-trigger" missed --repo owner/name
 ```
 
 It checks each workflow that runs the slot action, on the lines it is enrolled
@@ -618,7 +624,7 @@ an every-minute line runs is set by how often the clock ticks.
   name. `MINIMUM_VERSION` in `yq.py` says why the floor sits where it does.
 - **The clock's hosts**: `python3`, `gh` and yq as above, Git for installation,
   a scheduler, and a token as described under "The clock's token". The Python
-  install brings in gh-transient. Delivery marks live in GitHub refs.
+  source install brings in gh-transient. Delivery marks live in GitHub refs.
 
 ## Versioning
 

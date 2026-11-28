@@ -14,8 +14,9 @@ discussion up front saves rework.
 
 ## Running the checks
 
-With Python 3.12 or newer and Git on PATH, run the checks from a virtual
-environment:
+Use Python 3.12 or newer with support for creating a virtual environment with
+pip, and Git on PATH. The README's [hosting instructions](README.md#hosting-it)
+name the virtual environment package for Ubuntu's distro Python.
 
 ```sh
 python3 -m venv .venv
