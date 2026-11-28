@@ -14,15 +14,21 @@ discussion up front saves rework.
 
 ## Running the checks
 
-These are the checks CI runs on every push and pull request:
+Use Python 3.12 or newer with support for creating a virtual environment with
+pip, and Git on PATH. The README's [hosting instructions](README.md#hosting-it)
+name the virtual environment package for Ubuntu's distro Python.
+If `.venv` already exists, substitute an unused directory in both setup
+commands.
 
 ```sh
+python3 -m venv .venv
+. .venv/bin/activate
 python3 -m pip install -e . -r requirements-dev.txt
 python3 -m unittest discover -s tests -t .
 mypy
 ```
 
-The first line installs gh-transient and the type checker. CI prepares the
+The install step fetches gh-transient and the type checker. CI prepares the
 same gh-transient release with its action.
 
 The tests parse real YAML with the yq on PATH, which must be mikefarah's at the
