@@ -485,10 +485,10 @@ Choose one install command for that environment. From a source checkout:
 "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install .
 ```
 
-Or install the fixed v0.7.0 release:
+Or install the fixed v0.7.1 release:
 
 ```sh
-"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.7.0"
+"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.7.1"
 ```
 
 Then run `tick` every few minutes, once per repository served. A crontab line:
@@ -555,12 +555,12 @@ scheduled workflow, and alert on a non-zero exit.
 
 ### Python library
 
-Import these names from `github_cron_trigger`. `missed_slots` returns a
-`Report` with the missed slots, the workflows whose ledgers were read, the
-lines judged, and the reasons anything could not be judged. Use `GRACE` to
-apply the same due-slot cutoff in a separate ledger check. For one cron line,
-`recorded_slots(schedule, record_names)` reads the UTC instants named by the
-entries returned by `records`.
+`missed_slots` returns a `Report` with the missed slots, the workflows whose
+ledgers were read, the lines judged, and the reasons anything could not be
+judged. Use `GRACE` to apply the same due-slot cutoff in a separate ledger
+check. For one cron line, `recorded_slots(schedule, record_names)` reads the
+UTC instants named by the entries returned by `records`. Import `Report`,
+`GRACE`, and `recorded_slots` from `github_cron_trigger` starting in v0.7.1.
 
 ## Failure behavior
 
