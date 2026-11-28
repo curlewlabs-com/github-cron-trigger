@@ -73,6 +73,7 @@ permissions: {}
 jobs:
   slot:
     runs-on: ubuntu-latest
+    timeout-minutes: 12 # Holds SLOT_STEP_MAX_SECONDS with room for job overhead.
     permissions:
       contents: read
     outputs:

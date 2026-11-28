@@ -15,13 +15,26 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 
-from gh_transient import http_failure, is_transient, retry_transient
+from gh_transient import (
+    RATE_LIMIT_COOLDOWN_SECONDS,
+    RETRY_DELAYS_SECONDS,
+    http_failure,
+    is_transient,
+    retry_transient,
+)
 
 # Bound on every `gh` call, so a stalled socket cannot hold a workflow step or an
 # unattended clock tick open until an outer timeout kills it without a report.
 # A caller sizing a job timeout counts this once per attempt, including the
 # attempts from gh-transient's ordinary ladder and separate cooldown.
 GH_TIMEOUT_SECONDS = 30
+
+# A call can spend both budgets. Each wait permits another attempt.
+GH_CALL_MAX_SECONDS = (
+    (1 + len(RETRY_DELAYS_SECONDS) + 1) * GH_TIMEOUT_SECONDS
+    + sum(RETRY_DELAYS_SECONDS)
+    + RATE_LIMIT_COOLDOWN_SECONDS
+)
 
 _REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 
