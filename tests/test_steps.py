@@ -17,21 +17,13 @@ import subprocess
 import tempfile
 import unittest
 from collections.abc import Sequence
-from contextlib import redirect_stdout
-from datetime import datetime
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import UTC, datetime
 from pathlib import Path
 
 from github_cron_trigger import steps, workflow_files
-from github_cron_trigger.cron_slots import UTC, UnsupportedCron, parse_cron
-from github_cron_trigger.github import (
-    RATE_LIMIT_DELAY_SECONDS,
-    RETRY_DELAYS_SECONDS,
-    HttpError,
-    classify,
-    gh_api,
-    rate_limited,
-    transient,
-)
+from github_cron_trigger.cron_slots import UnsupportedCron, parse_cron
+from github_cron_trigger.github import HttpError, gh_api
 from github_cron_trigger.slot_ledger import (
     cron_segment,
     record_slot_key,
@@ -523,131 +515,69 @@ class SlotCommandTest(unittest.TestCase):
         self.assertEqual(status, 1)
 
 
-class GhFailureClassificationTest(unittest.TestCase):
-    """Retry a busy or unreachable API; fail at once on a refusal.
-
-    Retrying a refusal only delays a failure that is coming anyway, but failing
-    on a transient error turns a gateway blip into a red run and, for a record
-    step, a slot the other delivery then does again. The 404 and 422 lines are
-    `gh api` output captured live against a repository's refs API; the
-    secondary-rate-limit and name-lookup lines are the forms GitHub and `gh`
-    print for those failures. The unanswered-request lines are `gh api` output
-    too: the timeouts from a clock host's log, with the repository renamed, and
-    the proxy line from pointing HTTPS_PROXY at a closed port. The cut-off
-    answer line is from the same clock host's log, and the bare 500 from a live
-    check's ref delete.
-    """
-
-    def test_refusals_are_not_retried(self) -> None:
-        for stderr, status in (
-            ("gh: Not Found (HTTP 404)\n", 404),
-            ("gh: Reference already exists (HTTP 422)", 422),
-            ("gh: Reference does not exist (HTTP 422)", 422),
-            ("gh: Resource not accessible by integration (HTTP 403)", 403),
-            # No status, but no network either: a call gh refused before
-            # sending must not read as an unanswered one.
-            ("unknown flag: --paginatee\n\nUsage:  gh api <endpoint> [flags]", None),
-        ):
-            with self.subTest(stderr=stderr):
-                self.assertEqual(classify(stderr)[0], status)
-                self.assertFalse(transient(*classify(stderr)))
-                self.assertFalse(rate_limited(*classify(stderr)))
-
-    def test_busy_and_unreachable_are_retried(self) -> None:
-        for stderr in (
-            "gh: Server Error (HTTP 502)",
-            # A 5xx whose body held no message: gh prints the status alone.
-            # Read as status-less, it failed a ref delete on the first attempt.
-            "gh: HTTP 500",
-            "error connecting to api.github.com\ncheck your internet connection",
-            # An answer that arrived empty or cut off, which gh reports with no
-            # status whether it came from a `--jq` read, a GraphQL query or an
-            # error body. Unretried, it cost a clock tick on the mark read.
-            "unexpected end of JSON input",
-            # Requests gh sent and got no answer to. Unretried, one dropped
-            # connection on the mark read cost a whole tick, since a tick
-            # with no marks sends nothing.
-            (
-                'Get "https://api.github.com/repos/owner/name/git/matching-refs/'
-                'github-cron-trigger-clock/?per_page=100": dial tcp'
-                " 20.29.134.17:443: i/o timeout"
-            ),
-            (
-                'Get "https://api.github.com/repos/owner/name/git/matching-refs/'
-                'github-cron-trigger-clock/?per_page=100": net/http: TLS'
-                " handshake timeout"
-            ),
-            (
-                'Delete "https://api.github.com/repos/owner/name/git/refs/'
-                'github-cron-trigger-clock/backup.yml/0_1_x_x_x/20260928T0100Z":'
-                " dial tcp 20.29.134.17:443: i/o timeout"
-            ),
-            (
-                'Post "https://api.github.com/graphql": proxyconnect tcp: dial tcp'
-                " 127.0.0.1:9: connect: connection refused"
-            ),
-        ):
-            with self.subTest(stderr=stderr):
-                self.assertTrue(transient(*classify(stderr)))
-                self.assertFalse(rate_limited(*classify(stderr)))
-
-    def test_rate_limits_are_told_apart_from_a_busy_api(self) -> None:
-        for stderr in (
-            "gh: API rate limit exceeded (HTTP 429)",
-            (
-                "gh: You have exceeded a secondary rate limit. Please wait a few"
-                " minutes before you try again. (HTTP 403)"
-            ),
-        ):
-            with self.subTest(stderr=stderr):
-                self.assertTrue(rate_limited(*classify(stderr)))
-                self.assertFalse(transient(*classify(stderr)))
-
-
 class GhRetryTest(unittest.TestCase):
-    """Which wait a failed `gh` call takes before its retry.
-
-    A busy or unreachable API is retried after short waits, so one lost answer
-    costs seconds rather than a failed run. A rate limit must wait GitHub's
-    documented minimum instead: the busy ladder's short waits would spend its
-    retries with no chance of clearing the limit, while sending the requests
-    GitHub warns can get an integration banned. Only `gh` itself is replaced,
-    by one that fails with each given stderr in turn and then answers.
+    """The cron adapter keeps the HTTP errors its ledger consumes, opts into
+    the cooldown and supplies its own diagnostic and replay policy.
     """
 
-    ANSWER = "answer\n"
-    RATE_LIMIT = (
-        "gh: You have exceeded a secondary rate limit. Please wait a few minutes"
-        " before you try again. (HTTP 403)"
-    )
-
-    def call(self, *failures: str) -> str:
-        pending = list(failures)
+    def call(
+        self, *failures: str | None, args: Sequence[str] = ("repos/owner/name",)
+    ) -> str:
+        pending = iter(failures)
+        self.waits: list[float] = []
+        self.calls: list[tuple[str, ...]] = []
+        self.diagnostics = io.StringIO()
 
         def run(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
-            if pending:
-                return subprocess.CompletedProcess(command, 1, "", pending.pop(0))
-            return subprocess.CompletedProcess(command, 0, self.ANSWER, "")
+            self.calls.append(tuple(command))
+            try:
+                stderr = next(pending)
+            except StopIteration:
+                return subprocess.CompletedProcess(command, 0, "answer", "")
+            if stderr is None:
+                raise subprocess.TimeoutExpired(command, 30)
+            return subprocess.CompletedProcess(command, 1, "", stderr)
 
-        self.waits: list[float] = []
-        return gh_api(["repos/owner/name"], sleep=self.waits.append, run=run)
+        with redirect_stderr(self.diagnostics):
+            return gh_api(args, sleep=self.waits.append, run=run)
 
-    def test_a_cut_off_answer_is_retried_soon(self) -> None:
-        self.assertEqual(self.call("unexpected end of JSON input"), self.ANSWER)
-        self.assertEqual(self.waits, [RETRY_DELAYS_SECONDS[0]])
+    def test_ledger_errors_keep_the_status_and_message(self) -> None:
+        for status, message in ((404, "Not Found"), (422, "Reference already exists")):
+            with self.subTest(status=status):
+                with self.assertRaises(HttpError) as raised:
+                    self.call(f"gh: {message} (HTTP {status})")
+                self.assertEqual(
+                    (raised.exception.status, raised.exception.message),
+                    (status, message),
+                )
+                self.assertEqual(len(self.calls), 1)
 
-    def test_a_busy_api_is_retried_until_its_ladder_is_spent(self) -> None:
-        busy = ["gh: Server Error (HTTP 502)"] * (len(RETRY_DELAYS_SECONDS) + 1)
-        with self.assertRaises(HttpError):
-            self.call(*busy)
-        self.assertEqual(self.waits, list(RETRY_DELAYS_SECONDS))
+    def test_graphql_resolver_give_up_reaches_the_shared_retry(self) -> None:
+        self.assertEqual(
+            self.call(
+                "gh: Something went wrong while executing your query", args=("graphql",)
+            ),
+            "answer",
+        )
+        self.assertEqual(self.calls, [("gh", "api", "graphql")] * 2)
 
-    def test_a_rate_limit_waits_the_minimum_and_is_retried_once(self) -> None:
-        self.assertEqual(self.call(self.RATE_LIMIT), self.ANSWER)
-        self.assertEqual(self.waits, [RATE_LIMIT_DELAY_SECONDS])
-        with self.assertRaises(HttpError):
-            self.call(self.RATE_LIMIT, self.RATE_LIMIT)
-        self.assertEqual(self.waits, [RATE_LIMIT_DELAY_SECONDS])
+    def test_a_status_only_429_uses_the_cooldown(self) -> None:
+        self.assertEqual(self.call("gh: HTTP 429"), "answer")
+        self.assertEqual(self.waits, [60])
+
+    def test_a_timed_out_post_is_reissued_with_its_input(self) -> None:
+        # A reply can be lost after GitHub applies the dispatch. The clock
+        # keeps its v0.6.0 replay policy for a transient POST failure.
+        args = ("repos/owner/name/dispatches", "-X", "POST", "-f", "event_type=slot")
+        self.assertEqual(self.call(None, args=args), "answer")
+        self.assertEqual(self.calls, [("gh", "api", *args)] * 2)
+
+    def test_retry_logs_keep_only_the_bounded_failure_summary(self) -> None:
+        self.assertEqual(self.call("gh: internal request details (HTTP 502)"), "answer")
+        log = self.diagnostics.getvalue()
+        self.assertIn("gh api", log)
+        self.assertIn("HTTP 502", log)
+        self.assertNotIn("internal request details", log)
 
 
 class LedgerPathTest(unittest.TestCase):

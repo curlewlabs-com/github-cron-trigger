@@ -13,10 +13,10 @@ import contextlib
 import io
 import unittest
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from github_cron_trigger import workflow_files, yq
-from github_cron_trigger.cron_slots import UTC, parse_cron
+from github_cron_trigger.cron_slots import parse_cron
 from github_cron_trigger.github import GitHubError
 from github_cron_trigger.missed import (
     EXIT_INCOMPLETE,

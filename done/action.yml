@@ -5,7 +5,7 @@
 # signal that lets the other delivery do the work instead. The record is a git
 # ref, so the token needs `contents: write`. The README has the contract.
 #
-# Runs the code beside it, so the job needs no checkout. Needs python3 (3.10 or
+# Runs the code beside it, so the job needs no checkout. Needs python3 (3.12 or
 # newer) and `gh` on the runner.
 
 name: "github-cron-trigger done"
@@ -33,9 +33,15 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Locate the bundled retry package
+      id: gh-transient
+      uses: curlewlabs-com/gh-transient@2c01026149b9f419dd7b075d1bfe1b87f71b01b9 # v0.5.0
+      with:
+        export-pythonpath: "false"
     - name: Record slot done
       shell: sh
       env:
+        GH_TRANSIENT_SOURCE: ${{ steps.gh-transient.outputs.source-path }}
         GH_TOKEN: ${{ inputs.github-token }}
         SLOT: ${{ inputs.slot }}
         CRON: ${{ inputs.cron }}

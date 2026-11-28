@@ -3,7 +3,7 @@
 # event that started it. Inputs and event fields arrive in the environment from
 # action.yml, so the shell quotes them.
 set -eu
-exec "$GITHUB_ACTION_PATH/../lib/run-package.sh" slot \
+exec "$GITHUB_ACTION_PATH/../lib/run-package.sh" "${GH_TRANSIENT_SOURCE:-}" slot \
 	--repo "$GITHUB_REPOSITORY" \
 	--workflow-ref "$GITHUB_WORKFLOW_REF" \
 	--workflow-sha "$GITHUB_WORKFLOW_SHA" \

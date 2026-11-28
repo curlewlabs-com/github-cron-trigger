@@ -21,7 +21,7 @@ import contextlib
 import io
 import unittest
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -35,7 +35,6 @@ from github_cron_trigger.clock import (
 )
 from github_cron_trigger.clock_marks import GitHubMarks, Mark, mark_for
 from github_cron_trigger.cron_slots import (
-    UTC,
     CronSchedule,
     UnsupportedCron,
     parse_cron,

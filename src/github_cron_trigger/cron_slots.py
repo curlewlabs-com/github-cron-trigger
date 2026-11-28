@@ -39,11 +39,7 @@ cannot say it is zoned.
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
-
-# datetime.UTC arrived in Python 3.11; this is the same object, and 3.10 is
-# still the system python3 of supported runner images.
-UTC = timezone.utc
+from datetime import UTC, date, datetime, timedelta
 
 # How far back latest_slot looks. The longest gap between slots of a line that
 # can fire at all is a February 29th that crosses a century year that is not a

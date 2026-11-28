@@ -40,13 +40,12 @@ do, and writes nothing: no mark, no dispatch, no clean-up.
 import argparse
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal, Protocol
 
 from . import default_branch, slot_ledger, yq
 from .clock_marks import KEEP_PER_LINE, GitHubMarks, Mark, mark_for
 from .cron_slots import (
-    UTC,
     CronSchedule,
     UnsupportedCron,
     format_slot,

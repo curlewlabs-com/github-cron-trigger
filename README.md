@@ -464,15 +464,15 @@ each line's two newest marks and removes the rest.
 ### Hosting it
 
 Any host that can reach `api.github.com` will do, and more than one is better.
-Install a release, which puts `github-cron-trigger` on PATH:
+From a source checkout, run `python3 -m pip install .`. Pip installs the
+dependencies declared in `pyproject.toml` and puts `github-cron-trigger` on
+PATH. To install the published v0.6.0 release with its built-in classifier:
 
 ```sh
 pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.6.0"
 ```
 
-Or check out a release tag and run it as `PYTHONPATH=src python3 -m
-github_cron_trigger`. Then run `tick` every few minutes, once per repository
-served. A crontab line:
+Then run `tick` every few minutes, once per repository served. A crontab line:
 
 ```crontab
 */5 * * * * github-cron-trigger tick --repo owner/name --send >> "$HOME/github-cron-trigger.log" 2>&1
@@ -588,10 +588,18 @@ an every-minute line runs is set by how often the clock ticks.
 ## Requirements
 
 - **Runners** (the slot action): Linux or macOS, on x86_64 or arm64, with
-  `python3` 3.10 or newer, the `gh` CLI, and
+  `python3` 3.12 or newer, the `gh` CLI, and
   [mikefarah's yq](https://github.com/mikefarah/yq) v4.53.4 or newer on PATH.
-  The done action needs only `python3` and `gh`. GitHub's hosted runners have
-  all three, and neither action needs a checkout.
+  The done action needs only `python3` and `gh`. Neither action needs a
+  checkout. If the runner's default `python3` is older than 3.12, provision
+  Python before running the action.
+- **gh-transient, in every action.** The package classifies a failed `gh` call
+  and re-issues it with
+  [gh-transient](https://github.com/curlewlabs-com/gh-transient). Each action's
+  first step is gh-transient's own action, pinned by commit, which the runner
+  downloads with the rest of the job's actions. The launcher gets its source
+  path from the setup step's output and loads that copy under isolated Python.
+  The setup preserves the caller's `PYTHONPATH` for later steps.
 - **Runners** (the check action): `python3` and yq as above, after a checkout
   of the repository whose workflows it reads. It needs no `gh` and no token.
 - **yq, on a self-hosted runner.** Install it once, as you would any tool the
@@ -599,9 +607,9 @@ an every-minute line runs is set by how often the clock ticks.
   releases page has a binary for every platform. The apt package named `yq` on
   Debian and Ubuntu is a different program, and the slot action refuses it by
   name. `MINIMUM_VERSION` in `yq.py` says why the floor sits where it does.
-- **The clock's hosts**: `python3`, `gh` and yq as above, a scheduler, and a
-  token as described under "The clock's token". Nothing else; a host keeps no
-  state.
+- **The clock's hosts**: `python3`, `gh` and yq as above, gh-transient
+  (installed with the package), a scheduler, and a token as described under
+  "The clock's token". Nothing else; a host keeps no state.
 
 ## Versioning
 
@@ -628,7 +636,8 @@ still.
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests -t .   # the unit tests
+python3 -m pip install -e . -r requirements-dev.txt   # gh-transient, mypy
+python3 -m unittest discover -s tests -t .            # the unit tests
 mypy
 ```
 

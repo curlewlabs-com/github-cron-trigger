@@ -11,8 +11,8 @@ import sys
 
 # Checked here, before any other module of the package is imported, so an older
 # interpreter gets this message rather than a syntax error from a newer form.
-if sys.version_info < (3, 10):  # noqa: UP036 - the point is to run on older ones
-    sys.exit("github-cron-trigger needs Python 3.10 or newer")
+if sys.version_info < (3, 12):  # noqa: UP036 - the point is to run on older ones
+    sys.exit("github-cron-trigger needs Python 3.12 or newer")
 
 # Imported only once the check above has passed, for the reason it gives.
 from .check import problems

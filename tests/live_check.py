@@ -46,7 +46,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +60,7 @@ from github_cron_trigger import (
     yq,
 )
 from github_cron_trigger.clock_marks import GitHubMarks, Mark, mark_for
-from github_cron_trigger.cron_slots import UTC, format_slot, latest_slot, parse_cron
+from github_cron_trigger.cron_slots import format_slot, latest_slot, parse_cron
 from github_cron_trigger.github import gh_api
 from github_cron_trigger.workflow_triggers import utc_schedule
 
@@ -246,9 +246,13 @@ def _clock_marks(repo: str) -> list[Mark]:
 def _concurrent_ticks(repo: str) -> list[str]:
     """Two clocks ticking the repository with --send at the same moment, as two
     hosts would; their output."""
+    # The package's source first, then the job's own entries, which carry
+    # gh-transient.
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    inherited = os.environ.get("PYTHONPATH")
     environment = {
         **os.environ,
-        "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src"),
+        "PYTHONPATH": f"{src}{os.pathsep}{inherited}" if inherited else src,
     }
     command = [
         sys.executable,
