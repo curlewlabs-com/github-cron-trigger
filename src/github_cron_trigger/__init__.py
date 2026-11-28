@@ -24,7 +24,7 @@ from .cron_slots import (
     latest_slot,
 )
 from .github import GitHubError
-from .missed import LOOKBACK, MissedLine, missed_slots
+from .missed import GRACE, LOOKBACK, MissedLine, Report, missed_slots, recorded_slots
 from .slot_ledger import records
 from .workflow_triggers import (
     MisconfiguredWorkflow,
@@ -35,17 +35,20 @@ from .workflow_triggers import (
 )
 
 __all__ = [
+    "GRACE",
     "LOOKBACK",
     "CronSchedule",
     "GitHubError",
     "MisconfiguredWorkflow",
     "MissedLine",
+    "Report",
     "ScheduleEntry",
     "UnsupportedCron",
     "format_slot",
     "latest_slot",
     "missed_slots",
     "problems",
+    "recorded_slots",
     "records",
     "schedule_entries",
     "scheduled_workflow",
