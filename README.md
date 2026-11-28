@@ -467,7 +467,9 @@ Any host that can reach `api.github.com` will do, and more than one is better.
 Use Python 3.12 or newer with support for creating a virtual environment with
 pip. For Ubuntu's distro Python, install
 [`python3-venv`](https://packages.ubuntu.com/search?keywords=python3-venv).
-Have Git on PATH when installing. Create a fresh environment:
+Have Git on PATH when installing. Use an unused directory for the virtual
+environment. If `$HOME/.venvs/github-cron-trigger` already exists, substitute
+an unused path in every command, including the crontab entry.
 
 ```sh
 python3 -m venv "$HOME/.venvs/github-cron-trigger"
