@@ -485,10 +485,10 @@ Choose one install command for that environment. From a source checkout:
 "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install .
 ```
 
-Or install the fixed v0.7.1 release:
+Or install the fixed v0.7.2 release:
 
 ```sh
-"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.7.1"
+"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.7.2"
 ```
 
 Then run `tick` every few minutes, once per repository served. A crontab line:
