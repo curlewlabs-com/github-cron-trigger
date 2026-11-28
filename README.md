@@ -485,10 +485,10 @@ Choose one install command for that environment. From a source checkout:
 "$HOME/.venvs/github-cron-trigger/bin/python" -m pip install .
 ```
 
-Or install the published v0.6.0 release with its built-in classifier:
+Or install the fixed v0.7.0 release:
 
 ```sh
-"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.6.0"
+"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.7.0"
 ```
 
 Then run `tick` every few minutes, once per repository served. A crontab line:
@@ -630,7 +630,7 @@ an every-minute line runs is set by how often the clock ticks.
   name. `MINIMUM_VERSION` in `yq.py` says why the floor sits where it does.
 - **The clock's hosts**: `python3`, `gh` and yq as above, Git for installation,
   a scheduler, and a token as described under "The clock's token". The Python
-  source install brings in gh-transient. Delivery marks live in GitHub refs.
+  install brings in gh-transient. Delivery marks live in GitHub refs.
 
 ## Versioning
 
