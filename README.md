@@ -464,19 +464,28 @@ each line's two newest marks and removes the rest.
 ### Hosting it
 
 Any host that can reach `api.github.com` will do, and more than one is better.
-From a source checkout, run `python3 -m pip install .`. Pip installs the
-dependencies declared in `pyproject.toml` and puts `github-cron-trigger` on
-PATH. To install the published v0.6.0 release with its built-in classifier:
+With Python 3.12 or newer and Git on PATH, create a virtual environment and
+install from the source checkout:
 
 ```sh
-pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.6.0"
+python3 -m venv "$HOME/.venvs/github-cron-trigger"
+"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install .
+```
+
+To install the published v0.6.0 release with its built-in classifier, use the
+same virtual environment:
+
+```sh
+"$HOME/.venvs/github-cron-trigger/bin/python" -m pip install "github-cron-trigger @ git+https://github.com/curlewlabs-com/github-cron-trigger@v0.6.0"
 ```
 
 Then run `tick` every few minutes, once per repository served. A crontab line:
 
 ```crontab
-*/5 * * * * github-cron-trigger tick --repo owner/name --send >> "$HOME/github-cron-trigger.log" 2>&1
+*/5 * * * * "$HOME/.venvs/github-cron-trigger/bin/github-cron-trigger" tick --repo owner/name --send >> "$HOME/github-cron-trigger.log" 2>&1
 ```
+
+Make `gh` and yq available on the scheduler's PATH.
 
 On macOS, a launchd agent with `StartInterval` 300 does the same. On Linux, a
 systemd timer with `OnUnitActiveSec=5min` does.
@@ -607,9 +616,9 @@ an every-minute line runs is set by how often the clock ticks.
   releases page has a binary for every platform. The apt package named `yq` on
   Debian and Ubuntu is a different program, and the slot action refuses it by
   name. `MINIMUM_VERSION` in `yq.py` says why the floor sits where it does.
-- **The clock's hosts**: `python3`, `gh` and yq as above, gh-transient
-  (installed with the package), a scheduler, and a token as described under
-  "The clock's token". Nothing else; a host keeps no state.
+- **The clock's hosts**: `python3`, `gh` and yq as above, Git for installation,
+  a scheduler, and a token as described under "The clock's token". The Python
+  install brings in gh-transient. Delivery marks live in GitHub refs.
 
 ## Versioning
 
@@ -635,14 +644,8 @@ still.
 
 ## Development
 
-```sh
-python3 -m pip install -e . -r requirements-dev.txt   # gh-transient, mypy
-python3 -m unittest discover -s tests -t .            # the unit tests
-mypy
-```
-
-`CONTRIBUTING.md` has the conventions. The live check against GitHub's API
-(`tests/live_check.py`) runs in CI.
+[CONTRIBUTING.md](CONTRIBUTING.md#running-the-checks) covers the development
+environment, local checks and the live GitHub API check.
 
 ## License
 
