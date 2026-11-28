@@ -14,11 +14,12 @@ discussion up front saves rework.
 
 ## Running the checks
 
-Use Python 3.12 or newer with support for creating a virtual environment with
-pip, and Git on PATH. The README's [hosting instructions](README.md#hosting-it)
-name the virtual environment package for Ubuntu's distro Python.
-If `.venv` already exists, substitute an unused directory in both setup
-commands.
+Use Git on PATH and a Python 3.12 or newer interpreter with venv and pip
+support. Check `python3 --version` and use the path to a supported interpreter
+in the venv creation command if the default is older. The README's
+[hosting instructions](README.md#hosting-it) explain Ubuntu's venv packages.
+If `.venv` already exists, substitute an unused directory outside the checkout
+in both setup commands.
 
 ```sh
 python3 -m venv .venv

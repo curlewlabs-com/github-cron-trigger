@@ -465,11 +465,14 @@ each line's two newest marks and removes the rest.
 
 Any host that can reach `api.github.com` will do, and more than one is better.
 Use Python 3.12 or newer with support for creating a virtual environment with
-pip. For Ubuntu's distro Python, install
-[`python3-venv`](https://packages.ubuntu.com/search?keywords=python3-venv).
-Have Git on PATH when installing. Use an unused directory for the virtual
-environment. If `$HOME/.venvs/github-cron-trigger` already exists, substitute
-an unused path in every command, including the crontab entry.
+pip. Check `python3 --version` and substitute the path to a supported
+interpreter in the setup command if the default is older. For Python installed
+from Ubuntu packages, install the matching venv package.
+[`python3-venv`](https://packages.ubuntu.com/search?keywords=python3-venv)
+matches Ubuntu's default Python. Have Git on PATH when installing. Use an
+unused directory for the virtual environment. If
+`$HOME/.venvs/github-cron-trigger` already exists, substitute an unused path in
+every command, including the crontab entry.
 
 ```sh
 python3 -m venv "$HOME/.venvs/github-cron-trigger"
