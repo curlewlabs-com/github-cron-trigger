@@ -260,7 +260,8 @@ class GitHubRemote(GitHubMarks):
                 f"client_payload[slot]={format_slot(slot)}",
                 "-f",
                 f"client_payload[cron]={schedule.canonical}",
-            ]
+            ],
+            operation="dispatch slot",
         )
 
 
