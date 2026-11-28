@@ -45,7 +45,7 @@ _YQ_ARGUMENTS = (
 )
 
 # A bound on one parse, so a wedged yq cannot hold a run open.
-_YQ_TIMEOUT_SECONDS = 60
+PARSE_TIMEOUT_SECONDS = 60
 
 
 class UnreadableWorkflow(ValueError):
@@ -71,7 +71,7 @@ def parse(text: str, executable: str) -> Mapping[str, object]:
             input=text,
             capture_output=True,
             encoding="utf-8",
-            timeout=_YQ_TIMEOUT_SECONDS,
+            timeout=PARSE_TIMEOUT_SECONDS,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:

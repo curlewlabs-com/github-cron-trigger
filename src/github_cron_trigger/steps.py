@@ -20,7 +20,7 @@ from .cron_slots import (
     parse_slot,
     split_advice,
 )
-from .github import GitHubError
+from .github import GH_CALL_MAX_SECONDS, GitHubError
 from .workflow_triggers import (
     ScheduleEntry,
     schedule_entries,
@@ -49,6 +49,14 @@ SCHEDULED_PARENT_EVENTS = frozenset({"schedule", "repository_dispatch"})
 # The deliveries that name one of the run's own cron lines, which must be one
 # of its workflow's schedule entries, in UTC.
 OWN_LINE_EVENTS = frozenset({"schedule", "repository_dispatch"})
+
+# The scheduled path reads either the run's workflow or its parent's, then
+# reads the ledger. The workflow is the only file whose yq calls need budget.
+SLOT_STEP_MAX_SECONDS = (
+    2 * GH_CALL_MAX_SECONDS
+    + yq.VERSION_TIMEOUT_SECONDS
+    + workflow_files.PARSE_TIMEOUT_SECONDS
+)
 
 # Reads one workflow file's text: (repository, path, commit) -> text.
 ReadText = Callable[[str, str, str], str]

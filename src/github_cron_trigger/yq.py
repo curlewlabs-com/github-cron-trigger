@@ -34,6 +34,10 @@ class ParserUnavailable(Exception):
     """No usable yq is on PATH, so nothing can be parsed. Named in the message."""
 
 
+# A broken yq must still leave the action time to report why parsing failed.
+VERSION_TIMEOUT_SECONDS = 30
+
+
 def version_of(executable: str) -> tuple[int, int, int] | None:
     """The version a mikefarah yq reports, or None for anything else."""
     try:
@@ -41,7 +45,7 @@ def version_of(executable: str) -> tuple[int, int, int] | None:
             [executable, "--version"],
             capture_output=True,
             encoding="utf-8",
-            timeout=30,
+            timeout=VERSION_TIMEOUT_SECONDS,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
