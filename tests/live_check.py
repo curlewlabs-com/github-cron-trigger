@@ -93,7 +93,10 @@ def run(repo: str, sha: str, workflow_file: str) -> None:
         "a second record of the same slot is refused and reported as already there",
     )
     path = slot_ledger.ref_path(workflow_file, DAILY, EARLY)
-    target = gh_api([f"repos/{repo}/git/ref/{path}", "--jq", ".object.type"]).strip()
+    target = gh_api(
+        [f"repos/{repo}/git/ref/{path}", "--jq", ".object.type"],
+        operation="verify git ref type",
+    ).strip()
     _expect(target == "blob", "a record points at a blob, not at the run's commit")
     _expect(
         slot_ledger.is_done(repo, workflow_file, DAILY, EARLY),
@@ -274,7 +277,10 @@ def _concurrent_ticks(repo: str) -> list[str]:
 
 
 def _default_branch_has(repo: str, workflow_file: str) -> bool:
-    names = gh_api([f"repos/{repo}/contents/.github/workflows", "--jq", ".[].name"])
+    names = gh_api(
+        [f"repos/{repo}/contents/.github/workflows", "--jq", ".[].name"],
+        operation="list workflow files",
+    )
     return workflow_file in names.split()
 
 

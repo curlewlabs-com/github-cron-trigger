@@ -84,7 +84,7 @@ def graphql(query: str, variables: Mapping[str, str]) -> Any:
     arguments = ["graphql", "-f", f"query={query}"]
     for name, value in variables.items():
         arguments += ["-f", f"{name}={value}"]
-    answer = json.loads(gh_api(arguments))
+    answer = json.loads(gh_api(arguments, operation="read default branch"))
     fields = as_dict(answer)
     if fields is None or not isinstance(fields.get("data"), dict):
         raise GitHubError(f"GraphQL answered without data: {answer!r}"[:500])

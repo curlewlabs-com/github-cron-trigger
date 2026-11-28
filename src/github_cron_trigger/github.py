@@ -77,6 +77,8 @@ def gh_api(
     args: Sequence[str],
     sleep: Callable[[float], None] = time.sleep,
     run: Callable[[Sequence[str]], subprocess.CompletedProcess[str]] = _run_gh,
+    *,
+    operation: str,
 ) -> str:
     """Run `gh api` with the given arguments and return its stdout.
 
@@ -86,10 +88,12 @@ def gh_api(
     earlier attempt already applied, and slot_ledger.record treats the
     resulting 422 as success. A retried dispatch can send the same slot again
     if GitHub accepted the first request and its reply was lost.
+
+    Use a fixed operation label so retry logs can distinguish requests without
+    exposing their arguments or response text.
     """
     command = ["gh", "api", *args]
     shown = " ".join(command)
-    operation = "gh api graphql" if args and args[0] == "graphql" else "gh api"
 
     def attempt() -> str:
         try:

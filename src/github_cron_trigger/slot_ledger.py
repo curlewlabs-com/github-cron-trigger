@@ -107,7 +107,8 @@ def ref_target(repo: str, path: str) -> str | None:
         # git/ref/ (singular) matches exactly; git/matching-refs/ would also
         # answer for a longer ref that merely starts with this one.
         out = gh_api(
-            [f"repos/{check_repo(repo)}/git/ref/{path}", "--jq", ".object.sha"]
+            [f"repos/{check_repo(repo)}/git/ref/{path}", "--jq", ".object.sha"],
+            operation="read git ref",
         )
     except HttpError as exc:
         if exc.status == 404:
@@ -169,7 +170,8 @@ def create_ref(repo: str, path: str, note: str) -> bool:
             "encoding=utf-8",
             "--jq",
             ".sha",
-        ]
+        ],
+        operation="create git blob",
     ).strip()
     if not _OBJECT.match(blob):
         raise GitHubError(f"blob create for {path} answered {blob!r}, not a blob name")
@@ -183,7 +185,8 @@ def create_ref(repo: str, path: str, note: str) -> bool:
                 f"ref=refs/{path}",
                 "-f",
                 f"sha={blob}",
-            ]
+            ],
+            operation="create git ref",
         )
     except HttpError as exc:
         if exc.status == 422 and "already exists" in exc.message.lower():
@@ -195,7 +198,10 @@ def create_ref(repo: str, path: str, note: str) -> bool:
 def delete_ref(repo: str, path: str) -> None:
     """Delete `refs/<path>`. An already-absent ref is not an error."""
     try:
-        gh_api(["--method", "DELETE", f"repos/{check_repo(repo)}/git/refs/{path}"])
+        gh_api(
+            ["--method", "DELETE", f"repos/{check_repo(repo)}/git/refs/{path}"],
+            operation="delete git ref",
+        )
     except HttpError as exc:
         # GitHub answers a delete of a missing ref with 422 "Reference does not
         # exist" rather than a 404; any other 422 is a real failure.
@@ -218,7 +224,8 @@ def list_refs(repo: str, prefix: str) -> list[str]:
             f"repos/{check_repo(repo)}/git/matching-refs/{prefix}",
             "--jq",
             ".[].ref",
-        ]
+        ],
+        operation="list git refs",
     )
     full = f"refs/{prefix}"
     return sorted(

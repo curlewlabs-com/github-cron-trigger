@@ -521,7 +521,10 @@ class GhRetryTest(unittest.TestCase):
     """
 
     def call(
-        self, *failures: str | None, args: Sequence[str] = ("repos/owner/name",)
+        self,
+        *failures: str | None,
+        args: Sequence[str] = ("repos/owner/name",),
+        operation: str = "gh api",
     ) -> str:
         pending = iter(failures)
         self.waits: list[float] = []
@@ -539,7 +542,7 @@ class GhRetryTest(unittest.TestCase):
             return subprocess.CompletedProcess(command, 1, "", stderr)
 
         with redirect_stderr(self.diagnostics):
-            return gh_api(args, sleep=self.waits.append, run=run)
+            return gh_api(args, sleep=self.waits.append, run=run, operation=operation)
 
     def test_ledger_errors_keep_the_status_and_message(self) -> None:
         for status, message in ((404, "Not Found"), (422, "Reference already exists")):
@@ -573,10 +576,16 @@ class GhRetryTest(unittest.TestCase):
         self.assertEqual(self.calls, [("gh", "api", *args)] * 2)
 
     def test_retry_logs_keep_only_the_bounded_failure_summary(self) -> None:
-        self.assertEqual(self.call("gh: internal request details (HTTP 502)"), "answer")
+        response = self.call(
+            "gh: internal request details (HTTP 502)",
+            args=("repos/owner/name/dispatches", "-f", "event_type=private-payload"),
+            operation="dispatch slot",
+        )
+        self.assertEqual(response, "answer")
         log = self.diagnostics.getvalue()
-        self.assertIn("gh api", log)
+        self.assertIn("dispatch slot", log)
         self.assertIn("HTTP 502", log)
+        self.assertNotIn("private-payload", log)
         self.assertNotIn("internal request details", log)
 
 

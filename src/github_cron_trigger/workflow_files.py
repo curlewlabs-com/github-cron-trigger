@@ -129,5 +129,6 @@ def fetch_file(repo: str, path: str, commit: str) -> str:
             "-H",
             "Accept: application/vnd.github.raw+json",
             f"repos/{check_repo(repo)}/contents/{check_workflow_path(path)}?ref={commit}",
-        ]
+        ],
+        operation="fetch workflow file",
     )
