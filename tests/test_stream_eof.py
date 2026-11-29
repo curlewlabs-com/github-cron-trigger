@@ -149,6 +149,26 @@ class StreamEofTest(unittest.TestCase):
                 )
                 self.assertEqual(owner, "replacement")
 
+    def test_complete_gateway_error_still_retries_clock_writes(self) -> None:
+        # The words alone could be in a completed HTTP response. A guard
+        # that refuses every retry, or matches a substring, loses the retry.
+        def respond(handler: BaseHTTPRequestHandler, attempt: int) -> None:
+            if attempt == 1:
+                send_reply(handler, 502, b'{"message":"upstream unexpected EOF"}')
+            else:
+                send_reply(handler, 204)
+
+        remote = clock.GitHubRemote()
+        operations = (
+            ("dispatch", partial(remote.dispatch, REPO, "daily.yml", SCHEDULE, SLOT)),
+            ("release", partial(remote.release, REPO, MARK)),
+            ("prune", partial(remote.remove, REPO, [MARK])),
+        )
+        for name, operation in operations:
+            with self.subTest(operation=name), github(respond) as requests:
+                operation()
+                self.assertEqual(len(requests), 2)
+
     @unittest.skipUnless(
         is_transient("unexpected EOF"),
         "Bare stream EOF becomes retryable in gh-transient v0.7.2",
