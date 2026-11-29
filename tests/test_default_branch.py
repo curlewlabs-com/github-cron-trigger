@@ -16,7 +16,7 @@ import unittest
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from github_cron_trigger import default_branch, yq
 from github_cron_trigger.default_branch import Cache, Entry, git_blob_id
@@ -177,6 +177,32 @@ class LoadTest(unittest.TestCase):
             default_branch.graphql("query { viewer { login } }", {})
         self.assertIn("GraphQL answered without data", str(raised.exception))
         self.assertNotIn("private-response", str(raised.exception))
+
+    def test_invalid_object_ids_do_not_echo_graphql_fields(self) -> None:
+        # A reply can carry arbitrary text where an object id should be.
+        filename = "private-workflow.yml"
+        for tree_oid, entries, problem in (
+            ("private-tree-id", [], "invalid object id"),
+            (
+                TREE,
+                [{"name": filename, "type": "blob", "oid": "private-blob-id"}],
+                "invalid blob id",
+            ),
+        ):
+            replies = [
+                {"repository": {"object": {"oid": tree_oid}}},
+                {"repository": {"object": {"entries": entries}}},
+            ]
+            with self.subTest(problem=problem):
+                with self.assertRaisesRegex(GitHubError, problem) as raised:
+                    default_branch.load(
+                        "owner/name",
+                        Cache(None),
+                        Mock(side_effect=replies),
+                        self.executable,
+                    )
+                for raw in ("private-tree-id", "private-blob-id", filename):
+                    self.assertNotIn(raw, str(raised.exception))
 
 
 class CacheTest(unittest.TestCase):
