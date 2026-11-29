@@ -17,7 +17,8 @@ discussion up front saves rework.
 Use Git on PATH and a Python 3.12 or newer interpreter with venv and pip
 support. Check `python3 --version` and use the path to a supported interpreter
 in the venv creation command if the default is older. The README's
-[hosting instructions](README.md#hosting-it) explain Ubuntu's venv packages.
+[hosting instructions](README.md#hosting-it) explain Ubuntu's venv packages. The
+retry tests use the `gh` CLI on PATH to read loopback HTTP replies.
 If `.venv` already exists, substitute an unused directory outside the checkout
 in both setup commands.
 

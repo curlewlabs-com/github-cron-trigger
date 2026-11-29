@@ -262,6 +262,7 @@ class GitHubRemote(GitHubMarks):
                 f"client_payload[cron]={schedule.canonical}",
             ],
             operation="dispatch slot",
+            retry_stream_eof=False,
         )
 
 
