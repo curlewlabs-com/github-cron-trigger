@@ -10,11 +10,13 @@ shape CI's live check exercises; parsing runs the real yq.
 """
 
 import os
+import subprocess
 import tempfile
 import unittest
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from github_cron_trigger import default_branch, yq
 from github_cron_trigger.default_branch import Cache, Entry, git_blob_id
@@ -161,6 +163,20 @@ class LoadTest(unittest.TestCase):
 
         with self.assertRaises(GitHubError):
             default_branch.load("owner/name", Cache(self.root), odd, self.executable)
+
+    def test_graphql_error_does_not_echo_the_response(self) -> None:
+        # A successful gh process can still return an error payload with
+        # arbitrary response text.
+        reply = subprocess.CompletedProcess(
+            "gh", 0, '{"errors":[{"message":"private-response"}]}', ""
+        )
+        with (
+            patch.object(subprocess, "run", return_value=reply),
+            self.assertRaises(GitHubError) as raised,
+        ):
+            default_branch.graphql("query { viewer { login } }", {})
+        self.assertIn("GraphQL answered without data", str(raised.exception))
+        self.assertNotIn("private-response", str(raised.exception))
 
 
 class CacheTest(unittest.TestCase):

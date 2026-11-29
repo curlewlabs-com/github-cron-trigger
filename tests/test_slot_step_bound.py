@@ -56,12 +56,17 @@ class SlotStepBoundTest(unittest.TestCase):
         with (
             patch.object(subprocess, "run", side_effect=run),
             redirect_stderr(io.StringIO()),
-            self.assertRaises(GitHubError),
+            self.assertRaises(GitHubError) as raised,
         ):
             gh_api(
-                ["repos/owner/name"], sleep=waits.append, operation="read repository"
+                ["repos/owner/private-repository"],
+                sleep=waits.append,
+                operation="read repository",
             )
         self.assertEqual(sum(attempts) + sum(waits), GH_CALL_MAX_SECONDS)
+        # The final timeout is reported after the retry budget is exhausted.
+        self.assertIn("read repository", str(raised.exception))
+        self.assertNotIn("private-repository", str(raised.exception))
 
     def test_bound_covers_actual_slot_subprocesses_on_each_scheduled_path(self) -> None:
         # An extra workflow or ledger read must increase the bound. Observe

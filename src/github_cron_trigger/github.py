@@ -53,22 +53,26 @@ class GitHubError(Exception):
 
 
 class HttpError(GitHubError):
-    """GitHub answered with a non-success status after any retries."""
+    """GitHub answered with a non-success status after any retries.
 
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(f"HTTP {status}: {message}" if message else f"HTTP {status}")
+    The ledger inspects the message to distinguish HTTP 422 responses. It can
+    contain request or response data, so it stays out of the diagnostic.
+    """
+
+    def __init__(self, status: int, message: str, *, operation: str = "gh api") -> None:
+        super().__init__(f"`{operation}`: HTTP {status}")
         self.status = status
         self.message = message
 
 
-def _failure(command: str, stderr: str) -> GitHubError:
+def _failure(operation: str, exit_code: int, stderr: str) -> GitHubError:
     for line in stderr.splitlines():
         answered = http_failure(line)
         if answered is not None:
-            error: GitHubError = HttpError(*answered)
+            error: GitHubError = HttpError(*answered, operation=operation)
             break
     else:
-        error = GitHubError(f"`{command}` failed: {stderr}")
+        error = GitHubError(f"`{operation}`: gh exited {exit_code}")
     error.stderr = stderr
     error.transient = is_transient(stderr)
     return error
@@ -102,25 +106,26 @@ def gh_api(
     resulting 422 as success. A retried dispatch can send the same slot again
     if GitHub accepted the first request and its reply was lost.
 
-    Use a fixed operation label so retry logs can distinguish requests without
+    Use a fixed operation label so diagnostics can distinguish requests without
     exposing their arguments or response text.
     """
     command = ["gh", "api", *args]
-    shown = " ".join(command)
 
     def attempt() -> str:
         try:
             completed = run(command)
         except subprocess.TimeoutExpired:
             # A stalled socket is GitHub not answering, as a 5xx is.
-            error = GitHubError(f"`{shown}` timed out after {GH_TIMEOUT_SECONDS}s")
+            error = GitHubError(
+                f"`{operation}`: gh timed out after {GH_TIMEOUT_SECONDS}s"
+            )
             error.transient = True
             raise error from None
         except FileNotFoundError:
             raise GitHubError("the `gh` CLI is not on PATH") from None
         if completed.returncode == 0:
             return completed.stdout
-        raise _failure(shown, completed.stderr.strip())
+        raise _failure(operation, completed.returncode, completed.stderr.strip())
 
     def can_retry(error: Exception) -> bool:
         return isinstance(error, GitHubError) and error.transient
