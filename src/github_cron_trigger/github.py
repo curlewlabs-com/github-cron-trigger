@@ -96,6 +96,7 @@ def gh_api(
     run: Callable[[Sequence[str]], subprocess.CompletedProcess[str]] = _run_gh,
     *,
     operation: str,
+    retry_stream_eof: bool = True,
 ) -> str:
     """Run `gh api` with the given arguments and return its stdout.
 
@@ -128,7 +129,12 @@ def gh_api(
         raise _failure(operation, completed.returncode, completed.stderr.strip())
 
     def can_retry(error: Exception) -> bool:
-        return isinstance(error, GitHubError) and error.transient
+        if not isinstance(error, GitHubError) or not error.transient:
+            return False
+        # Match gh-transient's whole-diagnostic rule. The server can act before
+        # the reply is cut short, so replay can dispatch twice or delete a
+        # claim another clock took after the first delete.
+        return retry_stream_eof or error.stderr.splitlines() != ["unexpected EOF"]
 
     def say_retry(delay: float, error: Exception) -> None:
         if isinstance(error, HttpError):

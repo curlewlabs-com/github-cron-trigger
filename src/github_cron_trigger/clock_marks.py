@@ -144,8 +144,8 @@ class GitHubMarks:
         return self._target(repo, mark.path) == own
 
     def release(self, repo: str, mark: Mark) -> None:
-        delete_ref(repo, mark.path)
+        delete_ref(repo, mark.path, retry_stream_eof=False)
 
     def remove(self, repo: str, marks: Iterable[Mark]) -> None:
         for mark in marks:
-            delete_ref(repo, mark.path)
+            delete_ref(repo, mark.path, retry_stream_eof=False)

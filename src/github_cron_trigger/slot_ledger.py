@@ -195,12 +195,13 @@ def create_ref(repo: str, path: str, note: str) -> bool:
     return True
 
 
-def delete_ref(repo: str, path: str) -> None:
+def delete_ref(repo: str, path: str, *, retry_stream_eof: bool = True) -> None:
     """Delete `refs/<path>`. An already-absent ref is not an error."""
     try:
         gh_api(
             ["--method", "DELETE", f"repos/{check_repo(repo)}/git/refs/{path}"],
             operation="delete git ref",
+            retry_stream_eof=retry_stream_eof,
         )
     except HttpError as exc:
         # GitHub answers a delete of a missing ref with 422 "Reference does not
