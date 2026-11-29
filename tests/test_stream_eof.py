@@ -3,7 +3,7 @@
 import os
 import subprocess
 import unittest
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
@@ -43,7 +43,7 @@ def send_reply(
 @contextmanager
 def github(
     respond: Callable[[BaseHTTPRequestHandler, int], None],
-) -> Iterator[list[tuple[str, str]]]:
+) -> Generator[list[tuple[str, str]]]:
     requests: list[tuple[str, str]] = []
 
     class Handler(BaseHTTPRequestHandler):
