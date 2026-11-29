@@ -116,7 +116,7 @@ def ref_target(repo: str, path: str) -> str | None:
         raise
     target = out.strip()
     if not _OBJECT.match(target):
-        raise GitHubError(f"ref {path} answered {target!r}, not an object name")
+        raise GitHubError(f"ref {path} answered without a valid object name")
     return target
 
 
@@ -174,7 +174,7 @@ def create_ref(repo: str, path: str, note: str) -> bool:
         operation="create git blob",
     ).strip()
     if not _OBJECT.match(blob):
-        raise GitHubError(f"blob create for {path} answered {blob!r}, not a blob name")
+        raise GitHubError(f"blob create for {path} answered without a valid blob name")
     try:
         gh_api(
             [

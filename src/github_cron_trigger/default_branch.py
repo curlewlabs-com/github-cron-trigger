@@ -87,7 +87,7 @@ def graphql(query: str, variables: Mapping[str, str]) -> Any:
     answer = json.loads(gh_api(arguments, operation="read default branch"))
     fields = as_dict(answer)
     if fields is None or not isinstance(fields.get("data"), dict):
-        raise GitHubError(f"GraphQL answered without data: {answer!r}"[:500])
+        raise GitHubError("GraphQL answered without data")
     return fields["data"]
 
 
@@ -227,7 +227,9 @@ def _tree_entries(answer: Any) -> list[Entry]:
         if kind != "blob" or not name.endswith(workflow_files.WORKFLOW_SUFFIXES):
             continue
         if not _OID.match(oid):
-            raise GitHubError(f"workflow file {name!r} answered blob id {oid!r}")
+            raise GitHubError(
+                f"workflow file {name!r} answered with an invalid blob id"
+            )
         entries.append(Entry(name, oid))
     return sorted(entries, key=lambda entry: entry.name)
 
@@ -282,7 +284,7 @@ def load(
             return {}, {}
         tree_oid = tree["oid"]
         if not isinstance(tree_oid, str) or not _OID.match(tree_oid):
-            raise GitHubError(f"the workflow tree answered id {tree_oid!r}")
+            raise GitHubError("the workflow tree answered with an invalid object id")
         entries = store.entries(tree_oid)
         if entries is None:
             listed = call(_ENTRIES_QUERY, {**variables, "tree": tree_oid})

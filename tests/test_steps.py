@@ -23,7 +23,7 @@ from pathlib import Path
 
 from github_cron_trigger import steps, workflow_files
 from github_cron_trigger.cron_slots import UnsupportedCron, parse_cron
-from github_cron_trigger.github import HttpError, gh_api
+from github_cron_trigger.github import GitHubError, HttpError, gh_api
 from github_cron_trigger.slot_ledger import (
     cron_segment,
     record_slot_key,
@@ -553,6 +553,10 @@ class GhRetryTest(unittest.TestCase):
                     (raised.exception.status, raised.exception.message),
                     (status, message),
                 )
+                # Ledger evidence remains available to the caller without
+                # being repeated by the action's error annotation.
+                self.assertIn(f"HTTP {status}", str(raised.exception))
+                self.assertNotIn(message, str(raised.exception))
                 self.assertEqual(len(self.calls), 1)
 
     def test_graphql_resolver_give_up_reaches_the_shared_retry(self) -> None:
@@ -587,6 +591,26 @@ class GhRetryTest(unittest.TestCase):
         self.assertIn("HTTP 502", log)
         self.assertNotIn("private-payload", log)
         self.assertNotIn("internal request details", log)
+
+    def test_terminal_cli_error_keeps_command_and_stderr_out_of_the_message(
+        self,
+    ) -> None:
+        # A failed dispatch can echo both request fields and a trace URL.
+        with self.assertRaises(GitHubError) as raised:
+            self.call(
+                "gh: private-trace",
+                args=(
+                    "repos/owner/name/dispatches",
+                    "-f",
+                    "event_type=private-payload",
+                ),
+                operation="dispatch slot",
+            )
+        message = str(raised.exception)
+        self.assertIn("dispatch slot", message)
+        self.assertIn("gh exited 1", message)
+        self.assertNotIn("private-payload", message)
+        self.assertNotIn("private-trace", message)
 
 
 class LedgerPathTest(unittest.TestCase):
