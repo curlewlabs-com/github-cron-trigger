@@ -227,9 +227,7 @@ def _tree_entries(answer: Any) -> list[Entry]:
         if kind != "blob" or not name.endswith(workflow_files.WORKFLOW_SUFFIXES):
             continue
         if not _OID.match(oid):
-            raise GitHubError(
-                f"workflow file {name!r} answered with an invalid blob id"
-            )
+            raise GitHubError("a workflow entry has an invalid blob id")
         entries.append(Entry(name, oid))
     return sorted(entries, key=lambda entry: entry.name)
 

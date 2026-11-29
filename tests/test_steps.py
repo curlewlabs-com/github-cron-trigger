@@ -548,13 +548,16 @@ class GhRetryTest(unittest.TestCase):
         for status, message in ((404, "Not Found"), (422, "Reference already exists")):
             with self.subTest(status=status):
                 with self.assertRaises(HttpError) as raised:
-                    self.call(f"gh: {message} (HTTP {status})")
+                    self.call(
+                        f"gh: {message} (HTTP {status})", operation="read git ref"
+                    )
                 self.assertEqual(
                     (raised.exception.status, raised.exception.message),
                     (status, message),
                 )
                 # Ledger evidence remains available to the caller without
                 # being repeated by the action's error annotation.
+                self.assertIn("read git ref", str(raised.exception))
                 self.assertIn(f"HTTP {status}", str(raised.exception))
                 self.assertNotIn(message, str(raised.exception))
                 self.assertEqual(len(self.calls), 1)

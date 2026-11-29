@@ -56,11 +56,11 @@ class HttpError(GitHubError):
     """GitHub answered with a non-success status after any retries.
 
     The ledger inspects the message to distinguish HTTP 422 responses. It can
-    contain request or response data, so the exception renders only the status.
+    contain request or response data, so it stays out of the diagnostic.
     """
 
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(f"HTTP {status}")
+    def __init__(self, status: int, message: str, *, operation: str = "gh api") -> None:
+        super().__init__(f"`{operation}`: HTTP {status}")
         self.status = status
         self.message = message
 
@@ -69,7 +69,7 @@ def _failure(operation: str, exit_code: int, stderr: str) -> GitHubError:
     for line in stderr.splitlines():
         answered = http_failure(line)
         if answered is not None:
-            error: GitHubError = HttpError(*answered)
+            error: GitHubError = HttpError(*answered, operation=operation)
             break
     else:
         error = GitHubError(f"`{operation}`: gh exited {exit_code}")
