@@ -1,7 +1,7 @@
 # github-cron-trigger
 
-Run each scheduled slot of a GitHub Actions workflow on time and exactly once,
-with GitHub's own `schedule` trigger kept as the backstop.
+Run each scheduled slot of a GitHub Actions workflow on time, with GitHub's own
+`schedule` trigger kept as the backstop.
 
 ## Why
 
@@ -438,6 +438,32 @@ These marks are not the ledger. The ledger records slots whose work finished,
 and the slot action reads it; marks record slots a clock sent, for every
 enrolled workflow, reconcilers included, and only clocks read them. A tick keeps
 each line's two newest marks and removes the rest.
+
+### Replayed sends
+
+A slot the clock sends can reach the workflow more than once.
+`repository_dispatch` takes no idempotency key, so when the reply to a dispatch
+is lost - a complete 502 or 504, a transport failure, a timeout - the clock
+cannot tell whether GitHub accepted it, and it can send the slot again: most
+such failures are retried, and a send that still fails releases its claim if it
+can, so a later tick can send the slot again while it is still the line's
+newest due slot and not recorded done. If GitHub accepted an earlier request,
+the workflow receives the slot again.
+
+The replay is deliberate. An enrolled workflow can already receive a slot
+twice, once from the clock and once from GitHub's `schedule`, so it has to
+absorb a repeated delivery anyway: the slot action skips a slot the ledger
+records done, and a reconciler is harmless to run again. Not replaying would
+protect no workflow, since a `schedule` delivery can still arrive, and it would
+leave a slot whose reply was lost to that backstop, which can be hours late or
+never run.
+
+Several clocks serving one repository add one more case. A clock releases its
+claim by deleting the mark by name, without checking that the mark is still its
+own. If the delete applies, its reply is lost, and another clock claims the same
+slot before the retry, the retry can delete that clock's claim, and a later tick
+can send the slot again. A repository served by one clock whose ticks never
+overlap does not meet this case.
 
 ### How it behaves
 
