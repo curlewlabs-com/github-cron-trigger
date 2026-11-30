@@ -446,18 +446,18 @@ A slot the clock sends can reach the workflow more than once.
 is lost - a complete 502 or 504, a transport failure, a timeout - the clock
 cannot tell whether GitHub accepted it, and it can send the slot again: most
 such failures are retried, and a send that still fails releases its claim if it
-can, so a later tick can send the slot again while it is still the line's
-newest due slot and not recorded done. If GitHub accepted an earlier request,
-the workflow receives the slot again.
+can, so a later tick can send the slot again while it is still the line's newest
+due slot and not recorded done. If GitHub accepted an earlier request, each
+further send it accepts delivers the slot again.
 
 The replay is kept deliberately, and a lost reply has two outcomes. If GitHub
-never accepted the first request, the replay can still deliver the slot on
-time; without it the slot waits for GitHub's `schedule`, which can be hours late or
-never run. If GitHub did accept it, the workflow receives one more delivery of
-the slot, the same kind of repeat a `schedule` delivery already brings: the
-slot action skips a slot the ledger records done, and a reconciler is harmless
-to run again. Like any second delivery, a replay can redo work whose record
-failed to write ("Failure behavior").
+never accepted the first request, the replay can still deliver the slot on time;
+without it the slot waits for GitHub's `schedule`, which can be hours late or
+never run. If GitHub did accept it, a replay it also accepts is one more
+delivery of the slot, the same kind of repeat a `schedule` delivery already
+brings: the slot action skips a slot the ledger records done, and a reconciler
+is harmless to run again. Like any second delivery, a replay can redo work whose
+record failed to write ("Failure behavior").
 
 Several clocks serving one repository add one more case. A clock releases its
 claim by deleting the mark by name, without checking that the mark is still its
