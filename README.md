@@ -1,7 +1,7 @@
 # github-cron-trigger
 
-Run each scheduled slot of a GitHub Actions workflow on time and exactly once,
-with GitHub's own `schedule` trigger kept as the backstop.
+Run each scheduled slot of a GitHub Actions workflow on time, with GitHub's own
+`schedule` trigger kept as the backstop.
 
 ## Why
 
@@ -438,6 +438,33 @@ These marks are not the ledger. The ledger records slots whose work finished,
 and the slot action reads it; marks record slots a clock sent, for every
 enrolled workflow, reconcilers included, and only clocks read them. A tick keeps
 each line's two newest marks and removes the rest.
+
+### Replayed sends
+
+A slot the clock sends can reach the workflow more than once.
+`repository_dispatch` takes no idempotency key, so when the reply to a dispatch
+is lost - a complete 502 or 504, a transport failure, a timeout - the clock
+cannot tell whether GitHub accepted it, and it can send the slot again: most
+such failures are retried, and a send that still fails releases its claim if it
+can, so a later tick can send the slot again while it is still the line's newest
+due slot and not recorded done. If GitHub accepted an earlier request, each
+further send it accepts can deliver the slot again.
+
+The replay is kept deliberately, and a lost reply has two outcomes. If GitHub
+never accepted the first request, the replay can still deliver the slot on time;
+without it the slot waits for GitHub's `schedule`, which can be hours late or
+never run. If GitHub did accept it, a replay it also accepts can be one more
+delivery of the slot, the same kind of repeat a `schedule` delivery already
+brings: the slot action skips a slot the ledger records done, and a reconciler
+is harmless to run again. Like any second delivery, a replay can redo work whose
+record failed to write ("Failure behavior").
+
+Several clocks serving one repository add one more case. A clock releases its
+claim by deleting the mark by name, without checking that the mark is still its
+own. If the delete applies, its reply is lost, and another clock claims the same
+slot before the retry, the retry can delete that clock's claim, and a later tick
+can send the slot again. A repository served by one clock whose ticks never
+overlap does not meet this case.
 
 ### How it behaves
 

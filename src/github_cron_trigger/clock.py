@@ -24,6 +24,8 @@ WHO SENDS. Every decision is made against the marks in the repository, not
 anything on the host, and a slot is sent only by the clock whose claim of it
 succeeded. So two hosts ticking the same repository at once send each slot
 once, and a host can join, leave or be rebuilt without carrying anything over.
+A lost reply can still send a slot again; README.md "Replayed sends" says
+when and why that is accepted.
 
 ENROLLED means the workflow declares `repository_dispatch` with the type
 `github-cron-trigger/<its own file name>`. An enrolled workflow that runs the
