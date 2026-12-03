@@ -85,6 +85,8 @@ def _run_gh(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         # gh writes UTF-8 whatever the host's locale, and a runner's locale is
         # often C, which would refuse a workflow file's non-ASCII text.
         encoding="utf-8",
+        # Raw HTTP headers may contain bytes outside UTF-8, even on success.
+        errors="surrogateescape" if "--include" in command[2:] else "strict",
         timeout=GH_TIMEOUT_SECONDS,
         check=False,
     )

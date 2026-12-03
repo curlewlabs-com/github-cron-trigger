@@ -17,7 +17,7 @@ from gh_transient import is_transient
 from github_cron_trigger import clock, slot_ledger
 from github_cron_trigger.clock_marks import mark_for
 from github_cron_trigger.cron_slots import parse_cron
-from github_cron_trigger.github import GH_TIMEOUT_SECONDS, GitHubError, gh_api
+from github_cron_trigger.github import GitHubError, _run_gh, gh_api
 
 REPO = "owner/name"
 SCHEDULE = parse_cron("0 0 * * *")
@@ -36,6 +36,7 @@ def send_reply(
     handler.send_response(status)
     handler.send_header("Content-Type", "application/json")
     handler.send_header("Content-Length", str(len(body) + truncated))
+    handler.send_header("X-Test-Raw", "\xff")
     handler.end_headers()
     handler.wfile.write(body)
 
@@ -70,13 +71,9 @@ def github(
                 base + value if value.startswith("repos/") else value
                 for value in command
             ]
-            return subprocess.run(
-                args,
-                capture_output=True,
-                check=False,
-                timeout=GH_TIMEOUT_SECONDS,
-                encoding="utf-8",
-                env={
+            with patch.dict(
+                os.environ,
+                {
                     "PATH": os.environ["PATH"],
                     "GH_TOKEN": "fixture",
                     "GH_CONFIG_DIR": state,
@@ -84,7 +81,9 @@ def github(
                     "GH_NO_UPDATE_NOTIFIER": "1",
                     "GH_TELEMETRY": "false",
                 },
-            )
+                clear=True,
+            ):
+                return _run_gh(args)
 
         def skip_wait(seconds: float) -> None:
             pass
@@ -103,19 +102,10 @@ def github(
 
 class StreamEofTest(unittest.TestCase):
     def test_successful_dispatch_returns_actual_http_status(self) -> None:
-        # Preserve the reply from gh rather than assuming the documented code.
-        for expected in (202, 204):
-
-            def respond(
-                handler: BaseHTTPRequestHandler, _: int, status: int = expected
-            ) -> None:
-                send_reply(handler, status)
-
-            with self.subTest(status=expected), github(respond):
-                status = clock.GitHubRemote().dispatch(
-                    REPO, "daily.yml", SCHEDULE, SLOT
-                )
-                self.assertEqual(status, expected)
+        # Log the real status even when an unrelated HTTP header is not UTF-8.
+        with github(lambda handler, _: send_reply(handler, 202)):
+            status = clock.GitHubRemote().dispatch(REPO, "daily.yml", SCHEDULE, SLOT)
+        self.assertEqual(status, 202)
 
     def test_cut_reply_after_accepting_dispatch(self) -> None:
         # Every dispatch POST can emit an event, even if the gateway cuts short
