@@ -102,6 +102,21 @@ def github(
 
 
 class StreamEofTest(unittest.TestCase):
+    def test_successful_dispatch_returns_actual_http_status(self) -> None:
+        # Preserve the reply from gh rather than assuming the documented code.
+        for expected in (202, 204):
+
+            def respond(
+                handler: BaseHTTPRequestHandler, _: int, status: int = expected
+            ) -> None:
+                send_reply(handler, status)
+
+            with self.subTest(status=expected), github(respond):
+                status = clock.GitHubRemote().dispatch(
+                    REPO, "daily.yml", SCHEDULE, SLOT
+                )
+                self.assertEqual(status, expected)
+
     def test_cut_reply_after_accepting_dispatch(self) -> None:
         # Every dispatch POST can emit an event, even if the gateway cuts short
         # the reply after GitHub accepted it.

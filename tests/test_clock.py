@@ -428,11 +428,12 @@ class FakeRemote:
 
     def dispatch(
         self, repo: str, workflow_file: str, schedule: CronSchedule, slot: datetime
-    ) -> None:
+    ) -> int:
         if self.failing_dispatches:
             self.failing_dispatches -= 1
             raise GitHubError("gh: Server Error (HTTP 502)")
         self.dispatched.append((workflow_file, slot))
+        return 204
 
 
 def run_tick(
@@ -460,7 +461,7 @@ class TickTest(unittest.TestCase):
         self.assertIn(
             mark_for("backup.yml", LINE, utc(2026, 9, 28, 19, 30)), remote.marks
         )
-        self.assertIn(": sent", printed)
+        self.assertIn("(HTTP 204): sent", printed)
 
     def test_two_clocks_ticking_at_once_send_a_slot_once(self) -> None:
         # Both read the marks before either claims: the race the claim exists
