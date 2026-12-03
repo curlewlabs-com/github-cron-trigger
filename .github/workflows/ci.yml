@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - uses: curlewlabs-com/gh-transient@7ff2343f54de10d25fdbbfae4da395dbb28a08d2 # v0.7.2
+      - uses: curlewlabs-com/gh-transient@b323925b8040b01e515a2f7ef95395a899807501 # v0.8.0
       - name: Install the pinned tools
         run: python -m pip install -r requirements-dev.txt
       - name: mypy (strict)
@@ -58,7 +58,7 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - uses: curlewlabs-com/gh-transient@7ff2343f54de10d25fdbbfae4da395dbb28a08d2 # v0.7.2
+      - uses: curlewlabs-com/gh-transient@b323925b8040b01e515a2f7ef95395a899807501 # v0.8.0
       - name: Unit tests
         run: python3 -m unittest discover -s tests -t . -v
 
@@ -163,7 +163,7 @@ jobs:
 
       - name: Prepare the Python dependency for the live clock test
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: curlewlabs-com/gh-transient@7ff2343f54de10d25fdbbfae4da395dbb28a08d2 # v0.7.2
+        uses: curlewlabs-com/gh-transient@b323925b8040b01e515a2f7ef95395a899807501 # v0.8.0
 
       - name: Live check against the GitHub API
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -194,7 +194,7 @@ jobs:
         with:
           persist-credentials: false
       - id: gh-transient
-        uses: curlewlabs-com/gh-transient@7ff2343f54de10d25fdbbfae4da395dbb28a08d2 # v0.7.2
+        uses: curlewlabs-com/gh-transient@b323925b8040b01e515a2f7ef95395a899807501 # v0.8.0
         with:
           export-pythonpath: "false"
       - uses: curlewlabs-com/ci-baseline@bf61951553d16503937378ef153eed9969cfc761 # v0.3.13
