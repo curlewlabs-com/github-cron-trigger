@@ -107,6 +107,10 @@ class StreamEofTest(unittest.TestCase):
             status = clock.GitHubRemote().dispatch(REPO, "daily.yml", SCHEDULE, SLOT)
         self.assertEqual(status, 202)
 
+        with patch.object(clock, "gh_api", return_value=""):
+            status = clock.GitHubRemote().dispatch(REPO, "daily.yml", SCHEDULE, SLOT)
+        self.assertIsNone(status)
+
     def test_cut_reply_after_accepting_dispatch(self) -> None:
         # Every dispatch POST can emit an event, even if the gateway cuts short
         # the reply after GitHub accepted it.
