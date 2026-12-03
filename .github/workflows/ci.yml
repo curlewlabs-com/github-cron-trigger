@@ -197,7 +197,7 @@ jobs:
         uses: curlewlabs-com/gh-transient@7ff2343f54de10d25fdbbfae4da395dbb28a08d2 # v0.7.2
         with:
           export-pythonpath: "false"
-      - uses: curlewlabs-com/ci-baseline@596b60e0dc64bce740fae3fa4d8f7aabdf21f94b # v0.3.11
+      - uses: curlewlabs-com/ci-baseline@bf61951553d16503937378ef153eed9969cfc761 # v0.3.13
         with:
           python-search-paths: ${{ steps.gh-transient.outputs.source-path }}
 
