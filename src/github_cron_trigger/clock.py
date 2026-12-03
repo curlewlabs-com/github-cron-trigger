@@ -40,6 +40,7 @@ do, and writes nothing: no mark, no dispatch, no clean-up.
 """
 
 import argparse
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -233,7 +234,7 @@ class Remote(Protocol):
 
     def dispatch(
         self, repo: str, workflow_file: str, schedule: CronSchedule, slot: datetime
-    ) -> None: ...
+    ) -> int | None: ...
 
 
 class GitHubRemote(GitHubMarks):
@@ -249,10 +250,11 @@ class GitHubRemote(GitHubMarks):
 
     def dispatch(
         self, repo: str, workflow_file: str, schedule: CronSchedule, slot: datetime
-    ) -> None:
-        """Send one slot to one workflow as a repository_dispatch."""
-        gh_api(
+    ) -> int | None:
+        """Send a repository_dispatch and return its observed HTTP status if present."""
+        reply = gh_api(
             [
+                "--include",
                 "--method",
                 "POST",
                 f"repos/{check_repo(repo)}/dispatches",
@@ -266,6 +268,9 @@ class GitHubRemote(GitHubMarks):
             operation="dispatch slot",
             retry_stream_eof=False,
         )
+        # An unreadable diagnostic must not release the claim for a successful POST.
+        status = re.match(r"HTTP/\S+ ([0-9]{3})(?:[ \r\n]|$)", reply)
+        return int(status[1]) if status else None
 
 
 @dataclass(frozen=True)
@@ -399,7 +404,7 @@ def tick(
             if remote.is_done(repo, workflow_file, step.schedule, step.slot):
                 print(f"clock: {what}: already recorded done; not sent")
                 continue
-            remote.dispatch(repo, workflow_file, step.schedule, step.slot)
+            status = remote.dispatch(repo, workflow_file, step.schedule, step.slot)
         except (GitHubError, ValueError) as exc:
             # The ledger read or the send failed, so the mark comes off again
             # and the next tick on any host tries the slot; left on, it would
@@ -411,7 +416,8 @@ def tick(
             except (GitHubError, ValueError) as release_exc:
                 problems.append(f"{what}: releasing its mark failed: {release_exc}")
             continue
-        print(f"clock: {what}: sent")
+        response = f"HTTP {status}" if status is not None else "HTTP status unavailable"
+        print(f"clock: {what} ({response}): sent")
     stale = stale_marks(workflows, marks, unjudged)
     if stale and send:
         try:
