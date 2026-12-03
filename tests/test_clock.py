@@ -23,6 +23,7 @@ import unittest
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from github_cron_trigger import clock, default_branch, workflow_files, yq
@@ -462,6 +463,12 @@ class TickTest(unittest.TestCase):
             mark_for("backup.yml", LINE, utc(2026, 9, 28, 19, 30)), remote.marks
         )
         self.assertIn("(HTTP status unavailable): sent", printed)
+
+    def test_the_sent_line_reports_the_observed_status(self) -> None:
+        remote = FakeRemote(marked(DAILY, utc(2026, 9, 27, 19, 30)))
+        with patch.object(remote, "dispatch", return_value=202):
+            _, printed = run_tick(remote, self.enrolled, utc(2026, 9, 28, 19, 31))
+        self.assertIn("slot 2026-09-28T19:30Z (HTTP 202): sent", printed)
 
     def test_two_clocks_ticking_at_once_send_a_slot_once(self) -> None:
         # Both read the marks before either claims: the race the claim exists
