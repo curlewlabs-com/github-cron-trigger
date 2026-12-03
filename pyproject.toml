@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "github-cron-trigger"
-version = "0.8.5"
+version = "0.8.6"
 description = "Run each scheduled slot of a GitHub Actions workflow on time, with GitHub's schedule as the backstop."
 readme = "README.md"
 license = "MIT OR Apache-2.0"
@@ -17,7 +17,7 @@ requires-python = ">=3.12"
 # by commit (each action.yml). Beyond it, the `gh` CLI and mikefarah's yq on
 # PATH (README "Requirements").
 dependencies = [
-  "gh-transient @ git+https://github.com/curlewlabs-com/gh-transient@v0.7.2",
+  "gh-transient @ git+https://github.com/curlewlabs-com/gh-transient@v0.8.0",
 ]
 classifiers = [
   "Programming Language :: Python :: 3",
