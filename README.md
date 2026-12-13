@@ -479,7 +479,7 @@ overlap does not meet this case.
   record it. A workflow that stops being enrolled has its marks removed, so
   enrolling it again baselines it again.
 - **Sleep.** After a gap with no clock up, the first tick considers only each
-  line's newest due slot, never a burst. Slots no clock was up for are left to
+  line's newest due slot, never a burst. Older slots no clock was up for are left to
   GitHub's backstop: late, if it runs them at all.
 - **Dry run first.** Without `--send`, a tick reads everything and reports what
   it would do - baseline, send, or remove old marks - and writes nothing.

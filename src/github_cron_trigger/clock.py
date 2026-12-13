@@ -5,7 +5,7 @@ timer, any cron), on as many hosts as you like. Each tick reads the workflow
 files of the repository's default branch through the API, so the host needs no
 clone of it; works out for every enrolled `cron:` line the latest slot that has
 come due; and sends a `repository_dispatch` of that slot to the workflow when no
-clock has claimed it, the ledger does not record it done, and the line is not
+clock holds a mark for it, the ledger does not record it done, and the line is not
 one it baselines (below). GitHub's own `schedule` stays as the backstop; the
 slot action and the ledger make a delivery skip a slot recorded done
 (README.md).
