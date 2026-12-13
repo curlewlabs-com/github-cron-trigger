@@ -1,11 +1,11 @@
 # Decide which scheduled slot this run belongs to, and whether that slot is
 # still owed.
 #
-# An enrolled workflow is delivered each slot twice: on time by the clock
+# An enrolled workflow can be delivered each slot twice: on time by the clock
 # (`repository_dispatch`), and later by GitHub's own `schedule`, kept as the
-# backstop. Whichever delivery arrives second must find the work already done
-# and skip it, and a manual or pull request run must behave exactly as it did
-# before enrollment. This action is that decision; the README has the contract.
+# backstop. A delivery that finds the slot recorded done must skip its work,
+# and a manual or pull request run must behave exactly as it did before
+# enrollment. This action is that decision; the README has the contract.
 #
 # A workflow running this action, chained ones included, must serialize its
 # scheduled runs with a concurrency group: this check and the record the done

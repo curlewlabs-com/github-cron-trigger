@@ -10,7 +10,7 @@ from . import check, clock, missed, steps
 COMMANDS: dict[str, tuple[Callable[[Sequence[str]], int], str]] = {
     "slot": (steps.slot_main, "resolve a run's slot and whether it is owed"),
     "done": (steps.done_main, "record a run's slot done"),
-    "tick": (clock.main, "deliver every enrolled workflow's due slots once"),
+    "tick": (clock.main, "send each enrolled line's newest due slot, if still owed"),
     "missed": (missed.main, "name the due slots no delivery recorded done"),
     "check": (check.main, "name what would be refused in local workflow files"),
 }

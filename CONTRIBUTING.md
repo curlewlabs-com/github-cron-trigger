@@ -1,14 +1,15 @@
 # Contributing
 
 Thanks for your interest in improving `github-cron-trigger`. The bar for a
-change is whether it keeps every scheduled slot running on time and exactly
-once. Bug fixes, sharper refusals of input the tool cannot resolve exactly,
-support for another host or runner, and clearer docs are all welcome.
+change is whether it keeps every scheduled slot running on time without redoing
+work the ledger records done. Bug fixes, sharper refusals of input the tool
+cannot resolve exactly, support for another host or runner, and clearer docs are
+all welcome.
 
 ## Before a large change
 
-Open an issue describing the problem first. The slot rules carry the
-exactly-once guarantee: which delivery a run is, how a late `schedule` run is
+Open an issue describing the problem first. The slot rules decide when a run
+skips work as done: which delivery a run is, how a late `schedule` run is
 attributed, when the ledger is read and written, and what is refused. A short
 discussion up front saves rework.
 
