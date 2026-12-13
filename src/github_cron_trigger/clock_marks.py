@@ -23,9 +23,10 @@ later tick on any host can try the slot again if the release applied. A create
 can apply and still answer otherwise - a retried POST is told its own ref
 exists, or the answer to the one that applied is lost - so a claim that is
 refused or fails reads the mark, and holds it when the mark points at its own
-blob. A clock stopped between its claim and its send, or one that can neither
-create nor read the mark, leaves a slot not sent and possibly marked; while it
-is marked, only GitHub's schedule can deliver it, late.
+blob. A clock stopped between its claim and its send leaves its mark in place
+and the slot unsent; GitHub's schedule may still deliver it, late. A clock that
+can neither create nor read the mark does not send, and cannot tell whether a
+peer holds the mark and has already sent the slot.
 
 This is not the slot ledger. The ledger records slots whose work finished,
 whichever delivery did it, and the slot action reads it; marks record slots a

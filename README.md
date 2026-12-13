@@ -427,8 +427,8 @@ ledger already records done, is marked and not sent. So:
 
 - **Run it on as many hosts as you like.** One claim, one sender ("Replayed
   sends" says when a slot can still be sent again). While one host is asleep or
-  down, another delivers on time, unless the stopped host already claimed the
-  slot (below).
+  down, another can deliver on time any slot the stopped host had not claimed
+  (below).
 - **A host keeps nothing.** One can join, leave or be rebuilt with nothing to
   copy, and which slots are marked can be read from the repository.
 - **A failed send releases its claim**, as does a failed ledger read before it,
@@ -478,9 +478,9 @@ overlap does not meet this case.
   marked without sending - because that slot may have run before anything could
   record it. A workflow that stops being enrolled has its marks removed, so
   enrolling it again baselines it again.
-- **Sleep.** After a gap with no clock up, the next tick sends at most one
-  delivery per line, for the newest due slot, never a burst. Slots no clock was
-  up for are left to GitHub's backstop: late, if it runs them at all.
+- **Sleep.** After a gap with no clock up, the first tick considers only each
+  line's newest due slot, never a burst. Slots no clock was up for are left to
+  GitHub's backstop: late, if it runs them at all.
 - **Dry run first.** Without `--send`, a tick reads everything and reports what
   it would do - baseline, send, or remove old marks - and writes nothing.
   Removing `--send` later is the off switch.
@@ -612,9 +612,10 @@ either does owed work twice or skips it silently:
   step fails for every delivery of that line until the workflow file changes.
 - **A dispatched slot is more than ten minutes in the future, or older than the
   ledger keeps records.** It is refused.
-- **The record step cannot write.** The run fails. Unless the write applied
-  before the step saw its final error, the slot stays unrecorded, and a later
-  delivery that reaches the slot check can do the work again. A visible red run
+- **The record step cannot write.** The run fails, and whether a record exists
+  is uncertain: the write may have applied before the step saw its final error,
+  or an earlier run may have recorded the slot. A later delivery that reaches
+  the slot check and finds no record can do the work again. A visible red run
   and a repeat beat a slot silently marked done.
 - **Pruning old records fails.** A warning only, because the record itself
   already landed.
