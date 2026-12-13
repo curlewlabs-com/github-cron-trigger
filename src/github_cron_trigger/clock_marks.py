@@ -1,4 +1,4 @@
-"""The clock's record of what it has sent, kept in the served repository.
+"""The clock's record of the slots it claimed, kept in the served repository.
 
 One git ref per slot a clock claimed:
 
@@ -16,20 +16,22 @@ can be read from the repository it describes.
 
 WHY A CLAIM BEFORE THE SEND. Creating a ref is atomic: of the clocks that
 create the same mark, exactly one succeeds and the rest are told it already
-exists. A clock sends only after its create succeeded, so each slot is sent by
-one clock however many tick at once. A send that fails, or the ledger read
-before it, releases its mark, so the next tick on any host tries the slot
-again. A create can apply and still answer otherwise - a retried POST is told
-its own ref exists, or the answer to the one that applied is lost - so a claim
-that is refused or fails reads the mark, and holds it when the mark points at
-its own blob. A clock stopped between its claim and its send, or one that can
-neither create nor read the mark, leaves a slot marked and not sent; GitHub's
-schedule still delivers that one, late.
+exists. A clock sends only after its create succeeded, so only that clock may
+send, however many tick at once; a mark deleted and created again is a new
+claim. A send that fails, or the ledger read before it, releases its mark, so a
+later tick on any host can try the slot again if the release applied. A create
+can apply and still answer otherwise - a retried POST is told its own ref
+exists, or the answer to the one that applied is lost - so a claim that is
+refused or fails reads the mark, and holds it when the mark points at its own
+blob. A clock stopped between its claim and its send leaves its mark in place
+and the slot unsent; GitHub's schedule may still deliver it, late. A clock that
+can neither create nor read the mark does not send, and cannot tell whether a
+peer holds the mark and has already sent the slot.
 
 This is not the slot ledger. The ledger records slots whose work finished,
 whichever delivery did it, and the slot action reads it; marks record slots a
-clock sent, for every enrolled workflow, reconcilers included, and only clocks
-read them.
+clock claimed, for every enrolled workflow, reconcilers included, and only
+clocks read them.
 """
 
 import re

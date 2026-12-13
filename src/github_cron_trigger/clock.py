@@ -5,8 +5,9 @@ timer, any cron), on as many hosts as you like. Each tick reads the workflow
 files of the repository's default branch through the API, so the host needs no
 clone of it; works out for every enrolled `cron:` line the latest slot that has
 come due; and sends a `repository_dispatch` of that slot to the workflow when no
-clock has sent it yet. GitHub's own `schedule` stays as the backstop; the slot
-action and the ledger make every delivery of one slot do its work once
+clock holds a mark for it, the ledger does not record it done, and the line is not
+one it baselines (below). GitHub's own `schedule` stays as the backstop; the
+slot action and the ledger make a delivery skip a slot recorded done
 (README.md).
 
 WHAT IT SENDS, AND WHEN. Per cron line, the newest due slot only: after a sleep
@@ -22,8 +23,9 @@ merge that enrolled it, say, sends nothing that predates the enrollment).
 
 WHO SENDS. Every decision is made against the marks in the repository, not
 anything on the host, and a slot is sent only by the clock whose claim of it
-succeeded. So two hosts ticking the same repository at once send each slot
-once, and a host can join, leave or be rebuilt without carrying anything over.
+succeeded. So of hosts ticking the same repository at once, only the one whose
+claim succeeded may send, and a host can join, leave or be rebuilt without
+carrying anything over.
 A lost reply can still send a slot again; README.md "Replayed sends" says
 when and why that is accepted.
 
@@ -434,7 +436,7 @@ def tick(
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="github-cron-trigger tick",
-        description="Deliver every enrolled workflow's due slots once.",
+        description="Consider each enrolled line's newest due slot for sending.",
     )
     parser.add_argument("--repo", required=True, help="owner/name")
     parser.add_argument(

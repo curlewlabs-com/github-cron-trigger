@@ -40,9 +40,9 @@ A workflow whose repeated runs are harmless (a reconciler) needs only the clock.
   ref outside `refs/heads` and `refs/tags` is not a branch or a tag; nothing
   lists it in the UI or fetches it by default. `slot_ledger.py` says why a ref
   is the record and how the line is written into it.
-- **Mark**: a clock's claim of a slot it sends, also a git ref, under
-  `refs/github-cron-trigger-clock/`. Marks are how several clocks share the
-  work without sending a slot twice ("The clock").
+- **Mark**: a clock's claim of a slot, its permission to send it, also a git
+  ref, under `refs/github-cron-trigger-clock/`. Marks are how several clocks
+  share the work: only the clock whose claim succeeded may send ("The clock").
 - **Part**: a run whose legs are recorded separately (one per environment, say)
   records `<slot>.<part>` for each leg, so another delivery redoes only a leg
   that failed.
@@ -113,8 +113,8 @@ A workflow is **enrolled** when it declares `repository_dispatch` with the type
 name in its type, so the clock refuses it rather than sending its slots under a
 type it does not listen to.
 
-**The concurrency group makes a slot run once** ("One run at a time" says why,
-and what other workflows declare).
+**The concurrency group runs a slot's deliveries one at a time** ("One run at a
+time" says why, and what other workflows declare).
 
 **Why a separate record job.** Recording needs `contents: write`, a token that
 can push to the repository. In its own job, holding nothing else, that grant is
@@ -278,14 +278,15 @@ overlap where they rarely did: when GitHub's queue is short, its `schedule` run
 and the clock's dispatch of the same slot start minutes apart, and a slow run
 can still be going when the next slot arrives.
 
-- **A workflow running the slot action** needs the group to run a slot once.
-  The slot check and the record are separate calls, so deliveries of one slot
-  running side by side could each find the slot owed and each do the work.
-  Serialized, a later delivery starts only after the earlier one has recorded,
-  and it skips. Declare `queue: max` with `cancel-in-progress: false`, as the
-  example under "Enrolling a workflow" does: by default a group holds one
-  waiting run and cancels it when another arrives, and a cancelled delivery
-  leaves its slot to a later delivery, if one is coming.
+- **A workflow running the slot action** needs the group to run a slot's
+  deliveries one at a time. The slot check and the record are separate calls, so
+  deliveries of one slot running side by side could each find the slot owed and
+  each do the work. Serialized, a later delivery starts only after the earlier
+  one has finished, and it skips if that one recorded the slot. Declare
+  `queue: max` with `cancel-in-progress: false`, as the example under
+  "Enrolling a workflow" does: by default a group holds one waiting run and
+  cancels it when another arrives, and a cancelled delivery leaves its slot to
+  a later delivery, if one is coming.
 - **A chained workflow** declares a group as well; the parent's declaration
   does not reach it. The parent's group keeps the parent's deliveries apart,
   but each one starts a chained run as it finishes, and the first chained run
@@ -421,21 +422,26 @@ refs/github-cron-trigger-clock/<workflow file>/<cron line>/<YYYYMMDDTHHMMZ>
 ```
 
 Creating a ref is atomic: when several clocks claim the same slot, exactly one
-create succeeds, and only that clock sends. So:
+create succeeds, and only that clock may send. A baselined slot, or one the
+ledger already records done, is marked and not sent. So:
 
-- **Run it on as many hosts as you like.** Each slot is still sent once. While
-  one host is asleep or down, another delivers on time.
+- **Run it on as many hosts as you like.** One claim, one sender ("Replayed
+  sends" says when a slot can still be sent again). While one host is asleep or
+  down, another can deliver on time any slot the stopped host had not claimed
+  (below).
 - **A host keeps nothing.** One can join, leave or be rebuilt with nothing to
-  copy, and what has been sent can be read from the repository.
+  copy, and which slots are marked can be read from the repository.
 - **A failed send releases its claim**, as does a failed ledger read before it,
-  so the next tick, on any host, sends the slot again. A claim that GitHub
-  applied but answered as failed or refused is still recognized as the clock's
-  own: each claim's ref points at a note unique to it. A clock stopped between
-  its claim and its send leaves that slot to GitHub's backstop: late, but still
-  delivered.
+  so a later tick, on any host, can send the slot again while it is still the
+  line's newest due slot and not recorded done. A release can fail, leaving the
+  slot to GitHub's backstop, and one answered as failed may still have applied.
+  A claim that GitHub applied but answered as failed or refused is still
+  recognized as the clock's own when the clock can read it back: each claim's
+  ref points at a note unique to it. A clock stopped between its claim and its
+  send leaves that slot to GitHub's backstop: late, if it runs at all.
 
 These marks are not the ledger. The ledger records slots whose work finished,
-and the slot action reads it; marks record slots a clock sent, for every
+and the slot action reads it; marks record slots a clock claimed, for every
 enrolled workflow, reconcilers included, and only clocks read them. A tick keeps
 each line's two newest marks and removes the rest.
 
@@ -472,9 +478,9 @@ overlap does not meet this case.
   marked without sending - because that slot may have run before anything could
   record it. A workflow that stops being enrolled has its marks removed, so
   enrolling it again baselines it again.
-- **Sleep.** After a gap with no clock up, the next tick sends one delivery per
-  line, for the newest due slot, never a burst. Slots no clock was up for are
-  left to GitHub's backstop: late, but still exactly once.
+- **Sleep.** After a gap with no clock up, the first tick considers only each
+  line's newest due slot, never a burst. Older slots no clock was up for are left to
+  GitHub's backstop: late, if it runs them at all.
 - **Dry run first.** Without `--send`, a tick reads everything and reports what
   it would do - baseline, send, or remove old marks - and writes nothing.
   Removing `--send` later is the off switch.
@@ -599,15 +605,18 @@ either does owed work twice or skips it silently:
 
 - **The slot action cannot read the ledger or the workflow file, or a
   delivery's slot is missing or malformed.** The slot step fails and the work
-  does not run. The other delivery of the slot still gets its turn.
+  does not run. A later delivery that reaches the slot check still gets its
+  turn.
 - **A delivery's line is not one of the workflow's own `schedule:` entries, or
   its entry is one this tool refuses (see "Accepted cron grammar").** The slot
   step fails for every delivery of that line until the workflow file changes.
 - **A dispatched slot is more than ten minutes in the future, or older than the
   ledger keeps records.** It is refused.
-- **The record step cannot write.** The run fails and the slot stays
-  unrecorded, so the other delivery does the work again. A visible red run and a
-  repeat beat a slot silently marked done.
+- **The record step cannot write.** The run fails, and whether a record exists
+  is uncertain: the write may have applied before the step saw its final error,
+  or an earlier run may have recorded the slot. A later delivery that reaches
+  the slot check and finds no record can do the work again. A visible red run
+  and a repeat beat a slot silently marked done.
 - **Pruning old records fails.** A warning only, because the record itself
   already landed.
 
