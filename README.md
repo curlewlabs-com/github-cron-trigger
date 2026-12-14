@@ -27,8 +27,8 @@ A workflow whose repeated runs are harmless (a reconciler) needs only the clock.
 ## Concepts
 
 - **Slot**: one firing of one `cron:` line, meaning the line and the UTC instant
-  it names. For a backstop run, the slot action attributes the delivery
-  from the line and the run's start time ("Once a day per line").
+  it names. For a backstop run, the slot action uses the line and the time
+  sampled when the slot command starts ("Once a day per line").
 - **Delivery**: a slot reaches a workflow through GitHub's `schedule` event, or
   through a `repository_dispatch` whose event type is
   `github-cron-trigger/<workflow file>` and whose `client_payload` names the
@@ -138,10 +138,11 @@ brought it, and whether this run does the work.
 
 ### Once a day per line
 
-For a `schedule` delivery the slot is the latest instant of the cron line that
-fired at or before the run starts, because GitHub's event names the line but
-not the instant. That is exact only while GitHub's delay is shorter than the
-line's period, and GitHub's delay runs to hours. So **each `cron:` line of a
+For a `schedule` delivery the slot is the latest instant of the named cron
+line at or before the time sampled when the slot command starts. GitHub's
+event names the line without its instant. If the slot job starts after the
+next instant, it selects that later slot. This is exact only while the delay
+is shorter than the line's period, and GitHub's delay runs to hours. So **each `cron:` line of a
 workflow that uses the slot action must fire at most once a day**: a single
 minute and a single hour. A `schedule` delivery of a line that fires more often
 is refused rather than attributed to whichever of its instants happens to be
@@ -199,7 +200,8 @@ actions:
     part: ${{ matrix.environment }}
 ```
 
-A later delivery then redoes only the legs whose part is missing.
+A later delivery can repeat legs whose part record is missing. The clock's
+dispatch gate reads the whole-slot record ("The clock").
 
 ### In a reusable workflow
 
@@ -247,12 +249,12 @@ names its exact slot, so nothing has to be attributed by time.
 
 A workflow that runs after a scheduled one through `workflow_run`, rather than
 on a schedule of its own, uses the same slot action unchanged. A `workflow_run`
-run whose parent was a scheduled delivery (a `schedule` or
-`repository_dispatch` run) belongs to the parent's slot: the latest instant of
-the parent workflow's cron line at or before the parent run was created. Each
-chained run that resolves to that slot checks the chained workflow's own
-ledger for its completion record. A parent that was not a scheduled
-delivery leaves the chained run unscheduled.
+run with a scheduled parent uses the latest instant of the parent's cron
+line at or before the parent run's creation time. This applies to both
+`schedule` and `repository_dispatch` parents. A replay with an older slot
+in the parent's dispatch payload can therefore select a newer ledger
+key in the child. The child checks its own ledger for that key. Other
+parent events leave the chained run unscheduled.
 
 The parent must carry exactly one `cron:` line, because a run does not say
 which line fired it, and that line must fire at most once a day, for the same
@@ -405,8 +407,9 @@ GitHub, on one host or several:
 Each tick reads the workflow files of the repository's default branch through
 the API, in a single GraphQL query, so the host needs no clone. It works out
 every enrolled `cron:` line's latest due slot in UTC. For a dispatch it
-must claim that slot and find its completion record absent. A merged
-change to a workflow reaches the clock at its next tick.
+must claim that slot and find its unsuffixed, whole-slot record absent.
+With only part records, the clock can still dispatch. Each leg's slot
+action checks its own part record. Workflow changes reach the next tick.
 
 ### What it remembers, and where
 
@@ -418,8 +421,9 @@ refs/github-cron-trigger-clock/<workflow file>/<cron line>/<YYYYMMDDTHHMMZ>
 ```
 
 Creating a ref is atomic: when several clocks claim the same slot, exactly one
-create succeeds, and only that clock may send. A baselined slot, or one the
-ledger already records done, is marked and not sent. So:
+create succeeds, and only that clock may send. The clock also marks
+baselined slots and slots with a whole-slot record, skipping the dispatch.
+So:
 
 - **Run it on as many hosts as you like.** One claim, one sender ("Replayed
   sends" says when a slot can still be sent again). While one host is asleep or
@@ -448,7 +452,7 @@ is lost - a complete 502 or 504, a transport failure, a timeout - the clock
 cannot tell whether GitHub accepted it, and it can send the slot again: most
 such failures are retried. After the final error the clock attempts to
 release its claim. If the mark is removed, a later tick can try the slot
-again while it is the line's newest due slot and has no completion record. If GitHub accepted an earlier request, each
+again while it is the line's newest due slot and has no whole-slot record. If GitHub accepted an earlier request, each
 further send it accepts can deliver the slot again.
 
 The replay is kept deliberately, and a lost reply has two outcomes. If GitHub
@@ -476,9 +480,10 @@ overlap does not meet this case.
 - **Sleep.** After a gap with no clock up, the first tick considers only each
   line's newest due slot, never a burst. Older slots no clock was up for are left to
   GitHub's backstop: late, if it runs them at all.
-- **Dry run first.** Without `--send`, a tick reads the workflows and marks
-  and reports its plan without making writes. A `would send` entry names
-  a candidate before the live claim and completion-record checks.
+- **Dry run first.** Without `--send`, a tick reports its plan from the
+  workflows and marks. It can update the local workflow cache, and leaves
+  the remote state alone. A `would send` entry names a candidate before
+  the live claim and whole-slot record checks.
 - **What an idle tick costs.** Two small requests: the id of the default
   branch's `.github/workflows` tree, which changes only when a workflow file
   does, and the clock's marks. Workflow files are downloaded and parsed only
@@ -550,9 +555,9 @@ token limited to the enrolled repositories needs:
 
 ## Missed slots
 
-A dropped delivery leaves no run to go red, so a slot that neither the clock
-nor GitHub's backstop completed is reported by nothing else. `missed` reads the
-ledger against each line's due slots and names the gaps:
+A dropped delivery leaves no run to go red. Completed work can also lack
+a record if the write failed. `missed` compares each line's due slots
+with the completion records so an operator can investigate gaps:
 
 ```sh
 "$HOME/.venvs/github-cron-trigger/bin/github-cron-trigger" missed --repo owner/name
@@ -567,10 +572,10 @@ for and, when it chains through `workflow_run`, on each enrolled parent's line.
   enrolled are not misses.
 - A line with no record at all, one of whose slots fell due inside the window,
   is reported as not judged, and the run does not pass on it: no delivery of
-  it has succeeded yet. That is either a line just enrolled, until its first
-  slot is done, or one whose every delivery fails, which would otherwise never
-  be named. Once a line records, slots it missed before that first record are
-  not named. A line with no slot due in the window, such as a yearly line
+  it has left a current record to check from. That can happen on a newly
+  enrolled line, after failed or dropped deliveries, or after a record write
+  failed. Once a line records, earlier gaps fall outside the check. A line
+  with no slot due in the window, such as a yearly line
   between its slots, is not reported.
 - A record of any part of the slot counts as delivered.
 - The window reaches back `LOOKBACK` (7 days).

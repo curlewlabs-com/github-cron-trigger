@@ -1,12 +1,9 @@
 """Scheduled slots for GitHub Actions cron expressions.
 
 A slot is one firing of a workflow's `cron:` line: the UTC instant the schedule
-names. Every scheduled run belongs to exactly one slot, whichever trigger
-delivered it - GitHub's own `schedule` event, which GitHub starts hours after
-the instant whenever its queue is backed up, or an external clock's
-`repository_dispatch`, sent on time. The slot, not the instant a run happened to
-start, is what a run's work and its ledger record are keyed on, so every
-delivery of one slot agrees on what it is for.
+names. The ledger keys each run by the slot attributed by `steps.resolve`.
+A direct dispatch carries an explicit slot, while the backstop and chained
+deliveries infer theirs from a time sample.
 
 THE GRAMMAR is the one GitHub documents for `on.schedule`: minute 0-59, hour
 0-23, day of month 1-31, month 1-12 or JAN-DEC, and day of week 0-6 or SUN-SAT,

@@ -136,11 +136,10 @@ def resolve(
       delay is shorter than the line's period. GitHub's delay runs to hours, so
       a line that fires more than once a day is refused rather than attributed
       to whichever of its slots happens to be latest.
-    - workflow_run, from a scheduled parent: the parent's slot - the latest
-      instant of the parent workflow's cron line at or before the parent run's
-      creation. Every delivery of the parent's slot starts a chained run, and
-      each resolves to that slot, so the chained run's own records dedupe them.
-      The parent must carry exactly one cron line, since its run does not say
+    - workflow_run, from a scheduled parent: the latest instant of the parent's
+      cron line at or before the parent run's creation. A replayed parent's
+      dispatch payload may name an older slot. The parent must carry exactly
+      one cron line, since its run does not say
       which line fired it, and that line must fire at most once a day for the
       same reason as above; a slot older than the ledger keeps records is
       refused, as a dispatched one is. From any other parent: not a scheduled
