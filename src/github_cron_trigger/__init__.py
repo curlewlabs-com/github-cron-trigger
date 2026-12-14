@@ -1,5 +1,4 @@
-"""Run each scheduled slot of a GitHub Actions workflow on time, with GitHub's
-own `schedule` trigger kept as the backstop. See the README.
+"""Dispatch due GitHub Actions slots with a scheduled backstop.
 
 The names `__all__` lists are the Python library the README's "Versioning"
 counts in the contract: what a caller needs to read the schedule, the ledger

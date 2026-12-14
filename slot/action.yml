@@ -45,7 +45,9 @@ outputs:
     description: "The cron line the slot belongs to, in canonical form, or empty when the run is not a scheduled delivery."
     value: ${{ steps.resolve.outputs.cron }}
   run:
-    description: "'false' when the ledger records this slot or requested part, otherwise 'true'."
+    description: >-
+      'false' if the requested part's record exists, or if part is omitted and
+      the whole-slot record exists. Otherwise 'true'.
     value: ${{ steps.resolve.outputs.run }}
 
 runs:

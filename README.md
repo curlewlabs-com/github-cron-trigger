@@ -130,8 +130,9 @@ and then fails on every tick and every scheduled run.
   workflow even when the parent was triggered manually.
 - `slot` and `cron`: the instant and the line of the slot the run belongs to,
   empty when not scheduled.
-- `run`: `false` only when the ledger already records the slot, so gating the
-  work on it skips a second delivery's work and nothing else.
+- `run`: `false` when the selected record exists. A supplied `part` selects
+  that part's suffixed ref. With `part` omitted, the action checks the
+  unsuffixed whole-slot ref.
 
 The action also writes one line to the job summary: the slot, which delivery
 brought it, and whether this run does the work.
@@ -259,9 +260,9 @@ key in the child. The child checks its own ledger for that key. For every
 That requires repository read access and yq, even when the parent event
 will resolve to an unscheduled run.
 
-The parent must carry exactly one `cron:` line, because a run does not say
-which line fired it, and that line must fire at most once a day, for the same
-reason as a `schedule` delivery. So a parent split into one line per instant
+A scheduled parent must carry exactly one `cron:` line, because a run does
+not say which line fired it. That line must fire at most once a day, for
+the same reason as a `schedule` delivery. A parent split into one line per instant
 ("Running more often than daily") cannot be chained off. Have the work run in
 the parent's own jobs instead.
 
@@ -570,8 +571,10 @@ It checks each workflow that runs the slot action, on the lines it is enrolled
 for and, when it chains through `workflow_run`, on each enrolled parent's line.
 
 - A slot counts as due once `GRACE` (12 hours) has passed. The report
-  can name a slot whose delivery is still queued or running. Check the
-  workflow's run state before replaying a slot.
+  can name a slot whose delivery is still queued or running. Before
+  replaying, check the reported workflow and any parent shown under
+  `delivered through`. A child might have no run until its parent finishes.
+  Confirm whether the work already completed despite an absent record.
 - A line is checked only from its oldest record on, so slots from before it
   enrolled are not misses.
 - A line with no record at all, one of whose slots fell due inside the window,
@@ -589,9 +592,9 @@ for and, when it chains through `workflow_run`, on each enrolled parent's line.
 A workflow whose records, schedule or parent's line cannot be read is reported
 as not judged, never as missing every slot, and the run does not pass on it.
 The exit status combines both findings. Bit 1 means a judged line has a
-due slot without a record. Bit 2 means a line could not be judged, which
-includes readable lines that have no record to start from. Zero means
-neither finding. Run it daily from the clock's host or a scheduled
+due slot without a record. Bit 2 means the judgment is incomplete,
+including unreadable input and lines with no record to start from.
+Zero means neither finding. Run it daily from the clock's host or a scheduled
 workflow and alert on a non-zero exit.
 
 ### Python library
@@ -614,9 +617,9 @@ that record or run and record the newer slot.
   delivery's slot is missing or malformed.** The slot step fails and the work
   does not run. A later delivery that reaches the slot check still gets its
   turn.
-- **A delivery's line is not one of the workflow's own `schedule:` entries, or
-  its entry is one this tool refuses (see "Accepted cron grammar").** The slot
-  step fails for every delivery of that line until the workflow file changes.
+- **A direct delivery's line is missing from its workflow or uses an
+  unsupported schedule.** The slot action refuses that delivery. For a
+  chain from a scheduled parent, it validates the parent's line.
 - **A dispatched slot is more than ten minutes in the future, or older than the
   ledger keeps records.** It is refused.
 - **The completion record could not be confirmed.** The record step fails.
