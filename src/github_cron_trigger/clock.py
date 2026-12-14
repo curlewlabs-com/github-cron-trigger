@@ -408,10 +408,8 @@ def tick(
                 continue
             status = remote.dispatch(repo, workflow_file, step.schedule, step.slot)
         except (GitHubError, ValueError) as exc:
-            # The ledger read or the send failed, so the mark comes off again
-            # and the next tick on any host tries the slot; left on, it would
-            # read as sent. A ValueError is a name no retry fixes; it is
-            # reported on every tick.
+            # A surviving mark would block a later tick from attempting this
+            # slot. The release has its own outcome to report.
             problems.append(f"{what}: {exc}")
             try:
                 remote.release(repo, mark)

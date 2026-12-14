@@ -439,9 +439,8 @@ def _fail_closed(command: str, run: Callable[[], int]) -> int:
     try:
         return run()
     except (SlotError, GitHubError, yq.ParserUnavailable, ValueError) as exc:
-        # A run that cannot establish or record its slot stops here, red,
-        # rather than guessing - doing owed work twice, or skipping it, costs
-        # more than a visible failure the other delivery can make up.
+        # A later delivery can use the ledger if the slot cannot be resolved
+        # or its completion cannot be confirmed here.
         print(f"::error::github-cron-trigger {command}: {exc}")
         return 1
 
