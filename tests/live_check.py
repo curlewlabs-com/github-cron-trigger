@@ -316,7 +316,7 @@ def clocks(repo: str, required: bool) -> None:
         status == 0
         and "would baseline (dry run)" in printed.getvalue()
         and not _clock_marks(repo),
-        "a dry run reads the repository, reports a baseline, and writes nothing",
+        "a dry run reports a baseline and leaves the remote clock marks alone",
     )
     outputs = _concurrent_ticks(repo)
     _expect(

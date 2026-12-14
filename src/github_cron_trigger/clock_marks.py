@@ -18,8 +18,8 @@ WHY A CLAIM BEFORE THE SEND. Creating a ref is atomic: of the clocks that
 create the same mark, exactly one succeeds and the rest are told it already
 exists. A clock sends only after its create succeeded, so only that clock may
 send, however many tick at once; a mark deleted and created again is a new
-claim. A send that fails, or the ledger read before it, releases its mark, so a
-later tick on any host can try the slot again if the release applied. A create
+claim. After a dispatch or ledger error the clock attempts to release the
+mark. A later tick can retry if that release applied. A create
 can apply and still answer otherwise - a retried POST is told its own ref
 exists, or the answer to the one that applied is lost - so a claim that is
 refused or fails reads the mark, and holds it when the mark points at its own
@@ -47,9 +47,8 @@ from .slot_ledger import create_ref, cron_segment, delete_ref, list_refs, ref_ta
 
 MARK_NAMESPACE = "github-cron-trigger-clock"
 
-# How many of a line's newest marks pruning keeps. Two, not one: a clock whose
-# send fails releases its new mark, and the one before it must still be there,
-# or the line would read as never sent and baseline instead of retrying.
+# If a failed send is followed by a successful release, the earlier mark
+# keeps the line from being mistaken for one that needs a baseline.
 KEEP_PER_LINE = 2
 
 _WORKFLOW_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.ya?ml$")

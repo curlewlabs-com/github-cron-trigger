@@ -49,9 +49,9 @@ refs; it cleans up everything it writes.
 - **No clock in the tests.** Code that decides on "now" takes it as an
   argument, and tests pass hardcoded UTC instants, including ones whose local
   date differs from their UTC date.
-- **Fail closed.** A case the tool cannot resolve exactly fails the run with a
-  message. It never guesses, because a wrong guess does owed work twice or
-  skips it silently.
+- **Fail closed on invalid input and unreadable required state.** A valid
+  backstop delivery uses the slot inferred when its slot command starts.
+  A late run can therefore proceed under a newer ledger key.
 - **One dependency at runtime, gh-transient.** The actions run with a token that
   can write to the user's repository, so the code they run stays small: the
   standard library, and gh-transient, which owns the catalogue of `gh` failure

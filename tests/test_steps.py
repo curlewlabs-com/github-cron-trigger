@@ -245,9 +245,7 @@ class ResolveTest(unittest.TestCase):
 
 
 class ChainedResolveTest(unittest.TestCase):
-    """A workflow_run run takes its slot from its parent, so every delivery of
-    the parent's slot - the clock's on time and GitHub's hours later - makes the
-    chained run resolve to the same slot, and its records dedupe them."""
+    """Verify chained attribution from the time each parent run was created."""
 
     ON_TIME = datetime(2026, 9, 28, 1, 3, tzinfo=UTC)
     HOURS_LATE = datetime(2026, 9, 28, 6, 36, tzinfo=UTC)
@@ -255,7 +253,7 @@ class ChainedResolveTest(unittest.TestCase):
     def chained(self, parent: Parent) -> Resolution:
         return resolve("workflow_run", "", "", "", (), parent, NOW)
 
-    def test_every_delivery_of_the_parent_resolves_to_one_slot(self) -> None:
+    def test_parents_created_in_one_period_resolve_to_one_slot(self) -> None:
         clock = self.chained(
             Parent("repository_dispatch", utc_lines(DAILY), self.ON_TIME)
         )

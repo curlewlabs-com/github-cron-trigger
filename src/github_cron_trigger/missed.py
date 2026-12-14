@@ -1,12 +1,9 @@
 """Due slots that no delivery recorded done.
 
 A workflow enrolled in github-cron-trigger that runs the slot action records
-each slot in the ledger once a delivery has finished the slot's work
-(slot_ledger.py, README.md). A slot still without a record hours after it was
-due is one neither delivery completed: the clock's was not sent or failed, and
-GitHub's backstop was dropped or failed too. A dropped delivery leaves no run
-to go red, so nothing else reports it; this reads the ledger against each
-line's due slots and names the gaps.
+completions in the ledger after the work succeeds (slot_ledger.py, README.md).
+This report names overdue slots without a record. Both a dropped delivery
+and completed work whose record could not be written can leave that gap.
 
 What counts, and why each bound:
 
@@ -32,21 +29,21 @@ What counts, and why each bound:
   file carries.
 - A slot is due once GRACE has passed since it. GitHub's backstop has been
   measured starting more than six and a half hours late, and a delivery then
-  takes its own run time, so a slot inside GRACE may still be in flight rather
-  than missed.
+  takes its own run time. The grace cutoff uses only age and can expire
+  while a delivery is still queued or running.
 - A line is checked from its oldest record on, never before it: slots from
   before a workflow enrolled were never recorded and are not misses. A line
   with no record at all has nothing to be checked from. When one of its slots
   fell due inside the window, it is reported as not judged rather than passed
-  over: nothing tells one that has just enrolled from one whose every
-  delivery fails, and passed over, the second would never be named. A line
+  over: there is no recorded history from which to judge its delivery or
+  recording, regardless of how long it has been enrolled. A line
   with no slot due in the window - a yearly line between its slots, whose
   last record its workflow's pruning may have removed - owes nothing the
   window can see, and is left out, as a line with records is judged only
   inside the window. A key that names no instant is not a record the ledger
   wrote (ledger_key writes none), so it opens no line.
 - Any record of the slot counts, a part's included. A partly done slot was
-  delivered, and its failed leg is a failed run, which reports itself.
+  delivered; its individual legs report their own outcomes.
 - The window reaches back LOOKBACK at most, so a missed slot is named for that
   long and then left to whatever reported it.
 """
@@ -307,8 +304,8 @@ def never_recorded(workflow_file: str, line: LedgeredLine) -> str:
         else f" (delivered through {line.delivered_by})"
     )
     return (
-        f"line {line.schedule.canonical!r}{via} has no record: no delivery of it has"
-        " succeeded yet, so it has no slot to be checked from"
+        f"line {line.schedule.canonical!r}{via} has no record: no delivery of it"
+        " has succeeded in leaving a current ledger record to check from"
     )
 
 

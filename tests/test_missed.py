@@ -464,10 +464,8 @@ class MissedSlotsTest(unittest.TestCase):
         self.assertEqual(report.judged, (("backup.yml", DAILY),))
 
     def test_a_line_that_never_recorded_is_reported_not_judged(self) -> None:
-        # Nothing tells a line that just enrolled from one whose every delivery
-        # fails; passed over, the second would never be named. So both are
-        # reported, the run does not pass, and neither counts as judged - a
-        # caller closes an issue only on a judged line.
+        # Without a current record the delivery outcome is unknown. A caller
+        # can close an issue only when the line is judged.
         documents = {
             "backup.yml": named("Backup", document()),
             "audit.yml": chained(),
@@ -487,7 +485,7 @@ class MissedSlotsTest(unittest.TestCase):
         self.assertEqual(report.judged, (("backup.yml", DAILY),))
         self.assertEqual(report.missed, ())
         reasons = dict(report.unreadable)
-        self.assertIn("no delivery of it has succeeded", reasons["fresh.yml"])
+        self.assertIn("current ledger record to check from", reasons["fresh.yml"])
         self.assertIn("delivered through backup.yml", reasons["audit.yml"])
 
     def test_a_never_recorded_line_with_nothing_due_is_left_out(self) -> None:

@@ -1,18 +1,16 @@
-"""The clock: deliver each workflow's due scheduled slots on time.
+"""Plan and dispatch the newest due slot on each enrolled cron line.
 
 Run on a short interval by a scheduler outside GitHub (launchd, a systemd
 timer, any cron), on as many hosts as you like. Each tick reads the workflow
 files of the repository's default branch through the API, so the host needs no
 clone of it; works out for every enrolled `cron:` line the latest slot that has
 come due; and sends a `repository_dispatch` of that slot to the workflow when no
-clock holds a mark for it, the ledger does not record it done, and the line is not
-one it baselines (below). GitHub's own `schedule` stays as the backstop; the
-slot action and the ledger make a delivery skip a slot recorded done
-(README.md).
+clock holds a mark, the ledger has no unsuffixed whole-slot record, and the
+line is past its baseline (below). GitHub's own `schedule` is the backstop.
+The slot action checks the record for the slot or part it is running.
 
-WHAT IT SENDS, AND WHEN. Per cron line, the newest due slot only: after a sleep
-the clock sends one delivery for a line, never a burst, and a slot it slept
-through entirely is left to GitHub's backstop. A line with no mark at all
+WHAT IT SENDS, AND WHEN. After a sleep the clock considers only the newest
+due slot per line. Older slots are left to GitHub's backstop. A line with no mark
 (clock_marks.py) is baselined - its current latest slot is marked without
 sending - because that slot may have come due while nothing could record it:
 the workflow may already have run it, before any clock served it or before it
@@ -21,11 +19,9 @@ repeat finished work. A workflow that stops being enrolled has its marks
 removed, so enrolling it again baselines it again (a host asleep across the
 merge that enrolled it, say, sends nothing that predates the enrollment).
 
-WHO SENDS. Every decision is made against the marks in the repository, not
-anything on the host, and a slot is sent only by the clock whose claim of it
-succeeded. So of hosts ticking the same repository at once, only the one whose
-claim succeeded may send, and a host can join, leave or be rebuilt without
-carrying anything over.
+WHO SENDS. Hosts coordinate their claims through the repository's marks.
+Only the clock whose claim succeeded may dispatch. A host can join, leave
+or be rebuilt without carrying those marks over.
 A lost reply can still send a slot again; README.md "Replayed sends" says
 when and why that is accepted.
 
@@ -37,8 +33,9 @@ workflow would fail every time, and the clock reports it rather than delivering
 it. One without the slot action - a reconciler, for which a repeated run is
 harmless - may fire more often, since each dispatch names its exact slot.
 
-A DRY RUN (no `--send`) reads everything a tick reads and reports what it would
-do, and writes nothing: no mark, no dispatch, no clean-up.
+A DRY RUN (no `--send`) plans from the workflows and current marks. It can
+update the local workflow cache. Remote claims, ledger checks, dispatch
+and mark cleanup happen only on a live tick.
 """
 
 import argparse
@@ -408,10 +405,8 @@ def tick(
                 continue
             status = remote.dispatch(repo, workflow_file, step.schedule, step.slot)
         except (GitHubError, ValueError) as exc:
-            # The ledger read or the send failed, so the mark comes off again
-            # and the next tick on any host tries the slot; left on, it would
-            # read as sent. A ValueError is a name no retry fixes; it is
-            # reported on every tick.
+            # A surviving mark would block a later tick from attempting this
+            # slot. The release has its own outcome to report.
             problems.append(f"{what}: {exc}")
             try:
                 remote.release(repo, mark)
@@ -442,7 +437,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--send",
         action="store_true",
-        help="claim and dispatch due slots (default: a dry run, which writes nothing)",
+        help="claim and dispatch due slots (default: a dry run with no GitHub writes)",
     )
     return parser
 
