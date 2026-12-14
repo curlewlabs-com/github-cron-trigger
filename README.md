@@ -125,9 +125,9 @@ and then fails on every tick and every scheduled run.
 ### The slot action's outputs
 
 - `scheduled`: `true` for a `schedule` or `repository_dispatch` delivery, or a
-  `workflow_run` from one (see "Chained workflows"). Every other event (a manual
-  dispatch, a pull request) gives `false`, and such a run behaves exactly as it
-  did before enrollment.
+  `workflow_run` from one (see "Chained workflows"). Direct manual and
+  pull request runs give `false`. A chained run must first read its parent
+  workflow even when the parent was triggered manually.
 - `slot` and `cron`: the instant and the line of the slot the run belongs to,
   empty when not scheduled.
 - `run`: `false` only when the ledger already records the slot, so gating the
@@ -142,8 +142,9 @@ For a `schedule` delivery the slot is the latest instant of the named cron
 line at or before the time sampled when the slot command starts. GitHub's
 event names the line without its instant. If the slot job starts after the
 next instant, it selects that later slot. This is exact only while the delay
-is shorter than the line's period, and GitHub's delay runs to hours. So **each `cron:` line of a
-workflow that uses the slot action must fire at most once a day**: a single
+is shorter than the line's period, and GitHub's delay runs to hours. So
+**each `cron:` line of a workflow that uses the slot action must fire at
+most once a day**: a single
 minute and a single hour. A `schedule` delivery of a line that fires more often
 is refused rather than attributed to whichever of its instants happens to be
 latest, and the clock reports such a workflow instead of delivering it. A
@@ -253,8 +254,10 @@ run with a scheduled parent uses the latest instant of the parent's cron
 line at or before the parent run's creation time. This applies to both
 `schedule` and `repository_dispatch` parents. A replay with an older slot
 in the parent's dispatch payload can therefore select a newer ledger
-key in the child. The child checks its own ledger for that key. Other
-parent events leave the chained run unscheduled.
+key in the child. The child checks its own ledger for that key. For every
+`workflow_run`, the action reads and parses the parent workflow file first.
+That requires repository read access and yq, even when the parent event
+will resolve to an unscheduled run.
 
 The parent must carry exactly one `cron:` line, because a run does not say
 which line fired it, and that line must fire at most once a day, for the same
@@ -566,8 +569,9 @@ with the completion records so an operator can investigate gaps:
 It checks each workflow that runs the slot action, on the lines it is enrolled
 for and, when it chains through `workflow_run`, on each enrolled parent's line.
 
-- A slot counts as due once `GRACE` (12 hours) has passed since it, so one
-  still in flight is not named.
+- A slot counts as due once `GRACE` (12 hours) has passed. The report
+  can name a slot whose delivery is still queued or running. Check the
+  workflow's run state before replaying a slot.
 - A line is checked only from its oldest record on, so slots from before it
   enrolled are not misses.
 - A line with no record at all, one of whose slots fell due inside the window,
@@ -584,10 +588,11 @@ for and, when it chains through `workflow_run`, on each enrolled parent's line.
 
 A workflow whose records, schedule or parent's line cannot be read is reported
 as not judged, never as missing every slot, and the run does not pass on it.
-The exit status is a bit set, so neither finding hides the other: 1 when a due
-slot has no record, 2 when anything could not be read, 0 when everything was
-read and no slot was missed. Run it daily, from the clock's host or from a
-scheduled workflow, and alert on a non-zero exit.
+The exit status combines both findings. Bit 1 means a judged line has a
+due slot without a record. Bit 2 means a line could not be judged, which
+includes readable lines that have no record to start from. Zero means
+neither finding. Run it daily from the clock's host or a scheduled
+workflow and alert on a non-zero exit.
 
 ### Python library
 
@@ -600,8 +605,10 @@ UTC instants named by the entries returned by `records`. Import `Report`,
 
 ## Failure behavior
 
-Every uncertain case fails the run rather than guessing, because a wrong guess
-either does owed work twice or skips it silently:
+The slot action fails on rejected input or unreadable required state. A
+valid backstop delivery that starts the slot command after another cron
+occurrence proceeds under the newer slot's ledger key. It can skip on
+that record or run and record the newer slot.
 
 - **The slot action cannot read the ledger or the workflow file, or a
   delivery's slot is missing or malformed.** The slot step fails and the work
@@ -629,8 +636,8 @@ GitHub's own: minute, hour, day of month, month (1-12 or JAN-DEC) and day of
 week (0-6 or SUN-SAT). Each field is a `*`, a value, a range `a-b`, or a comma
 list of those, and any of them can be stepped with `/n`. A step on a single
 value runs to the end of the field, so `20/15` is minutes 20, 35 and 50. A line
-is resolved exactly or refused, never approximated. `cron_slots.py` says why
-each refusal is one:
+the parser accepts defines exact UTC instants. `cron_slots.py` documents
+the unsupported forms:
 
 - A line restricting day of month and day of week together, where neither is a
   bare `*`. Cron implementations disagree on how such a line fires, and GitHub

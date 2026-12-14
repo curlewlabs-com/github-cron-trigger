@@ -29,8 +29,8 @@ What counts, and why each bound:
   file carries.
 - A slot is due once GRACE has passed since it. GitHub's backstop has been
   measured starting more than six and a half hours late, and a delivery then
-  takes its own run time, so a slot inside GRACE may still be in flight rather
-  than missed.
+  takes its own run time. The grace cutoff uses only age and can expire
+  while a delivery is still queued or running.
 - A line is checked from its oldest record on, never before it: slots from
   before a workflow enrolled were never recorded and are not misses. A line
   with no record at all has nothing to be checked from. When one of its slots
