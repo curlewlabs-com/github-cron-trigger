@@ -46,8 +46,8 @@ outputs:
     value: ${{ steps.resolve.outputs.cron }}
   run:
     description: >-
-      'false' if the requested part's record exists, or if part is omitted and
-      the whole-slot record exists. Otherwise 'true'.
+      'false' if the record exists for a nonempty part, or if part is empty
+      or omitted and the whole-slot record exists. Otherwise 'true'.
     value: ${{ steps.resolve.outputs.run }}
 
 runs:

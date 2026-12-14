@@ -130,8 +130,8 @@ and then fails on every tick and every scheduled run.
   workflow even when the parent was triggered manually.
 - `slot` and `cron`: the instant and the line of the slot the run belongs to,
   empty when not scheduled.
-- `run`: `false` when the selected record exists. A supplied `part` selects
-  that part's suffixed ref. With `part` omitted, the action checks the
+- `run`: `false` when the selected record exists. A nonempty `part` selects
+  that part's suffixed ref. An empty or omitted `part` selects the
   unsuffixed whole-slot ref.
 
 The action also writes one line to the job summary: the slot, which delivery
@@ -572,9 +572,12 @@ for and, when it chains through `workflow_run`, on each enrolled parent's line.
 
 - A slot counts as due once `GRACE` (12 hours) has passed. The report
   can name a slot whose delivery is still queued or running. Before
-  replaying, check the reported workflow and any parent shown under
-  `delivered through`. A child might have no run until its parent finishes.
-  Confirm whether the work already completed despite an absent record.
+  replaying, check the reported workflow and every parent that can trigger
+  it for that cron line and slot. The report keeps the first route it found.
+  When the workflow's direct schedule already matches, the report can omit
+  the `delivered through` label even if parents also match. A child might
+  have no run until its parent finishes. Confirm whether the work already
+  completed despite an absent record.
 - A line is checked only from its oldest record on, so slots from before it
   enrolled are not misses.
 - A line with no record at all, one of whose slots fell due inside the window,
