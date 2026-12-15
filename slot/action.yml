@@ -55,7 +55,7 @@ runs:
   steps:
     - name: Locate the bundled retry package
       id: gh-transient
-      uses: curlewlabs-com/gh-transient@6f479500e479a98d99bf161450ced3111a1321db # v0.9.0
+      uses: curlewlabs-com/gh-transient@bee604c30d49dd01e89b2fd8852a2d7c525824b9 # v0.9.1
       with:
         export-pythonpath: "false"
     - name: Resolve slot
